@@ -113,9 +113,9 @@
   <div id="playArea" class="center hidden">
     <div id="qrcode"></div>
     <div>
-      <a href="#" id="ytLink" class="yt-link" target="_blank" rel="noopener">🔗 Obre a Spotify</a>
+      <a href="#" id="ytLink" class="yt-link" target="_blank" rel="noopener">🔗 Obre a YouTube</a>
     </div>
-    <p class="small" id="scanHint">Escaneja el QR amb el mòbil (o toca l'enllaç) per buscar la cançó a Spotify.</p>
+    <p class="small" id="scanHint">Escaneja el QR amb el mòbil (o toca l'enllaç), i toca el primer resultat per escoltar la cançó a YouTube. No cal registrar-se.</p>
 
     <button class="secondary" id="unavailableBtn" onclick="skipUnavailable()">🔁 Cançó no disponible, prova'n una altra</button>
 
@@ -380,8 +380,8 @@ const STRINGS = {
     startGameBtn: "Comença la partida",
     backBtn: "Enrere",
     drawBtn: "🎲 Gira una cançó nova",
-    openYoutube: "🔗 Obre a Spotify",
-    scanHint: "Escaneja el QR amb el mòbil (o toca l'enllaç) per buscar la cançó a Spotify.",
+    openYoutube: "🔗 Obre a YouTube",
+    scanHint: "Escaneja el QR amb el mòbil (o toca l'enllaç), i toca el primer resultat per escoltar la cançó a YouTube. No cal registrar-se.",
     unavailableBtn: "🔁 Cançó no disponible, prova'n una altra",
     guessPrompt: "En quin rang creus que se situa l'any de la cançó?",
     nextTurnBtn: "Següent torn ➡️",
@@ -410,8 +410,8 @@ const STRINGS = {
     startGameBtn: "Start game",
     backBtn: "Back",
     drawBtn: "🎲 Draw a new song",
-    openYoutube: "🔗 Open on Spotify",
-    scanHint: "Scan the QR code with your phone (or tap the link) to search for the song on Spotify.",
+    openYoutube: "🔗 Open on YouTube",
+    scanHint: "Scan the QR code with your phone (or tap the link), then tap the top result to play the song on YouTube. No account needed.",
     unavailableBtn: "🔁 Song unavailable, try another",
     guessPrompt: "Which range do you think the song's year falls in?",
     nextTurnBtn: "Next turn ➡️",
@@ -555,12 +555,11 @@ function renderTeams(){
 }
 
 /* ---------- QR ---------- */
-// Cerca a Spotify en lloc d'un enllaç directe a un vídeo de YouTube:
-// una cerca per títol + artista sempre retorna un resultat vàlid,
-// mentre que un identificador de vídeo concret pot estar mal escrit,
-// retirat o ser privat.
+// Cerca a YouTube (per títol + artista) en lloc d'un enllaç directe a un
+// vídeo concret: una cerca sempre és una URL vàlida i no requereix cap
+// compte ni registre per reproduir-se, a diferència de Spotify.
 function buildSongUrl(song){
-  return "https://open.spotify.com/search/" + encodeURIComponent(song.t + " " + song.a);
+  return "https://www.youtube.com/results?search_query=" + encodeURIComponent(song.t + " " + song.a);
 }
 
 function generateQR(url){
