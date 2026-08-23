@@ -113,9 +113,9 @@
   <div id="playArea" class="center hidden">
     <div id="qrcode"></div>
     <div>
-      <a href="#" id="ytLink" class="yt-link" target="_blank" rel="noopener">🔗 Obre a YouTube</a>
+      <a href="#" id="ytLink" class="yt-link" target="_blank" rel="noopener">🔗 Obre a Spotify</a>
     </div>
-    <p class="small" id="scanHint">Escaneja el QR amb el mòbil (o toca l'enllaç) per escoltar la cançó a YouTube.</p>
+    <p class="small" id="scanHint">Escaneja el QR amb el mòbil (o toca l'enllaç) per buscar la cançó a Spotify.</p>
 
     <button class="secondary" id="unavailableBtn" onclick="skipUnavailable()">🔁 Cançó no disponible, prova'n una altra</button>
 
@@ -380,8 +380,8 @@ const STRINGS = {
     startGameBtn: "Comença la partida",
     backBtn: "Enrere",
     drawBtn: "🎲 Gira una cançó nova",
-    openYoutube: "🔗 Obre a YouTube",
-    scanHint: "Escaneja el QR amb el mòbil (o toca l'enllaç) per escoltar la cançó a YouTube.",
+    openYoutube: "🔗 Obre a Spotify",
+    scanHint: "Escaneja el QR amb el mòbil (o toca l'enllaç) per buscar la cançó a Spotify.",
     unavailableBtn: "🔁 Cançó no disponible, prova'n una altra",
     guessPrompt: "En quin rang creus que se situa l'any de la cançó?",
     nextTurnBtn: "Següent torn ➡️",
@@ -410,8 +410,8 @@ const STRINGS = {
     startGameBtn: "Start game",
     backBtn: "Back",
     drawBtn: "🎲 Draw a new song",
-    openYoutube: "🔗 Open on YouTube",
-    scanHint: "Scan the QR code with your phone (or tap the link) to listen to the song on YouTube.",
+    openYoutube: "🔗 Open on Spotify",
+    scanHint: "Scan the QR code with your phone (or tap the link) to search for the song on Spotify.",
     unavailableBtn: "🔁 Song unavailable, try another",
     guessPrompt: "Which range do you think the song's year falls in?",
     nextTurnBtn: "Next turn ➡️",
@@ -555,6 +555,14 @@ function renderTeams(){
 }
 
 /* ---------- QR ---------- */
+// Cerca a Spotify en lloc d'un enllaç directe a un vídeo de YouTube:
+// una cerca per títol + artista sempre retorna un resultat vàlid,
+// mentre que un identificador de vídeo concret pot estar mal escrit,
+// retirat o ser privat.
+function buildSongUrl(song){
+  return "https://open.spotify.com/search/" + encodeURIComponent(song.t + " " + song.a);
+}
+
 function generateQR(url){
   const box = document.getElementById('qrcode');
   box.innerHTML = '';
@@ -573,7 +581,7 @@ function drawSong(){
   document.getElementById('revealBox').classList.add('hidden');
   document.getElementById('nextTurnBox').classList.add('hidden');
 
-  generateQR("https://youtu.be/" + currentSong.id);
+  generateQR(buildSongUrl(currentSong));
   populateRangeButtons();
   startTimer();
 }
@@ -584,7 +592,7 @@ function skipUnavailable(){
   if(pool.length===0){ endByExhaustion(); return; }
   currentSong = pool.pop();
   updateRemaining();
-  generateQR("https://youtu.be/" + currentSong.id);
+  generateQR(buildSongUrl(currentSong));
   populateRangeButtons();
   startTimer();
 }
