@@ -1,0 +1,838 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hitster casolà TV</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+  :root{--bg:#111827;--panel:#1f2937;--accent:#f59e0b;--accent2:#10b981;--danger:#ef4444;--text:#f3f4f6;--muted:#9ca3af;}
+  *{box-sizing:border-box;}
+  body{margin:0;font-family:'Segoe UI',Arial,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:16px;}
+  h1{color:var(--accent);margin:34px 0 4px;text-align:center;}
+  .panel{background:var(--panel);border-radius:16px;padding:24px;width:100%;max-width:640px;box-shadow:0 8px 24px rgba(0,0,0,.4);margin-top:16px;}
+  #hostGame{max-width:960px;}
+  input[type=text]{font-size:1.3rem;padding:10px 14px;border-radius:8px;border:none;text-align:center;width:80%;max-width:320px;display:block;margin:8px auto;}
+  input.code{text-transform:uppercase;letter-spacing:.4em;width:180px;display:inline-block;}
+  button{font-size:1rem;padding:12px 20px;border-radius:10px;border:none;cursor:pointer;background:var(--accent);color:#111;font-weight:600;margin:6px 4px;transition:.15s;}
+  button:hover{filter:brightness(1.1);}
+  button.secondary{background:#374151;color:var(--text);}
+  button.good{background:var(--accent2);color:#062;}
+  button.big{font-size:1.3rem;padding:18px 26px;}
+  button.range{background:#374151;color:var(--text);display:block;width:100%;max-width:340px;margin:8px auto;font-size:1.15rem;padding:16px;}
+  button.range:active,button.range:hover{background:var(--accent);color:#111;}
+  button:disabled{opacity:.4;cursor:not-allowed;}
+  .badge{display:inline-block;background:#374151;padding:4px 12px;border-radius:20px;font-size:.95rem;color:var(--muted);}
+  #remaining{position:fixed;top:10px;right:14px;font-weight:700;color:var(--accent);z-index:20;}
+  #langSwitch{position:fixed;top:10px;left:14px;z-index:20;}
+  #langSwitch button{padding:6px 12px;font-size:.85rem;margin:0 2px;}
+  #langSwitch button.active{background:var(--accent2);color:#062;}
+  #langSwitch button:not(.active){background:#374151;color:var(--text);}
+  .team-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin-top:10px;}
+  .team-box{background:#111827;border:2px solid #374151;border-radius:10px;padding:10px;font-size:.9rem;}
+  .team-box.active{border-color:var(--accent);box-shadow:0 0 12px rgba(245,158,11,.4);}
+  .team-box h3{margin:0 0 6px 0;font-size:1rem;color:var(--accent);}
+  .card{background:#374151;border-radius:6px;padding:4px 8px;margin:3px 0;font-size:.85rem;display:flex;justify-content:space-between;gap:8px;}
+  .card .yr{font-weight:700;color:var(--accent2);}
+  .qrbox{background:#fff;padding:14px;border-radius:14px;display:inline-block;margin:12px auto;}
+  .qrbox img,.qrbox canvas{display:block;}
+  .roomcode{font-size:3rem;font-weight:800;letter-spacing:.3em;color:var(--accent);}
+  .status{font-size:1.4rem;margin:16px 0;}
+  .timer{font-size:3.4rem;font-weight:800;color:var(--accent);margin:8px 0;}
+  .timer.warn{color:var(--danger);}
+  .reveal{background:#0f172a;border-radius:10px;padding:16px;margin-top:14px;text-align:center;font-size:1.15rem;}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:12px 0;}
+  .chip{background:#374151;border-radius:20px;padding:6px 14px;font-size:1rem;}
+  .chip.off{opacity:.5;}
+  .center{text-align:center;}
+  .small{font-size:.8rem;color:var(--muted);}
+  .err{color:var(--danger);}
+  .hidden{display:none !important;}
+  .yt-link{display:inline-block;margin-top:4px;color:var(--accent);text-decoration:none;font-weight:600;font-size:.95rem;}
+  hr{border:none;border-top:1px solid #374151;margin:20px 0;}
+</style>
+</head>
+<body>
+
+<div id="langSwitch">
+  <button id="langCa" onclick="setLang('ca')">CA</button>
+  <button id="langEn" onclick="setLang('en')">EN</button>
+</div>
+<h1 data-i18n="mainTitle"></h1>
+<div id="remaining" class="hidden"></div>
+
+<!-- MODE -->
+<div class="panel center" id="modeScreen">
+  <button class="big" onclick="startHost()" data-i18n="hostBtn"></button>
+  <p class="small" data-i18n="hostNote"></p>
+  <hr>
+  <p data-i18n="joinWithCode"></p>
+  <input type="text" id="codeInput" class="code" maxlength="4" autocapitalize="characters" autocomplete="off" autocorrect="off">
+  <br>
+  <button onclick="joinByCode()" data-i18n="joinBtn"></button>
+</div>
+
+<!-- HOST: LOBBY -->
+<div class="panel center hidden" id="hostLobby">
+  <p data-i18n="joinScan"></p>
+  <div id="joinQR" class="qrbox"></div>
+  <p class="small" id="joinUrlText"></p>
+  <p><span data-i18n="roomCode"></span><br><span id="roomCodeBig" class="roomcode"></span></p>
+  <div id="lobbyPlayers" class="chips"></div>
+  <button id="startBtn" class="good big" onclick="hostStart()" data-i18n="startBtn"></button>
+  <p class="small err" id="lobbyHint"></p>
+</div>
+
+<!-- HOST: GAME -->
+<div class="panel hidden" id="hostGame">
+  <div class="center"><span class="badge" id="turnBadge"></span></div>
+  <div class="team-grid" id="teamGrid"></div>
+  <div class="center">
+    <p class="status" id="hostStatus"></p>
+    <div id="songArea" class="hidden">
+      <div class="timer" id="timer">120</div>
+      <button class="secondary audioBtn" onclick="toggleAudio()"></button>
+      <div><div id="songQR" class="qrbox"></div></div>
+      <div><a id="ytLink" class="yt-link" href="#" target="_blank" rel="noopener" data-i18n="openYoutube"></a></div>
+      <p class="small" data-i18n="scanHint"></p>
+      <button class="secondary" onclick="hostDraw()" data-i18n="skipSong"></button>
+    </div>
+    <div id="revealBox" class="reveal hidden"></div>
+    <button id="hostDrawBtn" class="secondary hidden" onclick="hostDraw()" data-i18n="drawBtn"></button>
+    <button id="hostNextBtn" class="hidden" onclick="hostNext()" data-i18n="continueBtn"></button>
+  </div>
+</div>
+
+<!-- HOST: END -->
+<div class="panel center hidden" id="winnerScreen">
+  <h2 id="winnerText" style="color:var(--accent2);font-size:2rem;"></h2>
+  <div id="winnerReveal" class="reveal hidden"></div>
+  <button onclick="location.reload()" data-i18n="newGameBtn"></button>
+</div>
+
+<!-- PLAYER: JOIN -->
+<div class="panel center hidden" id="joinScreen">
+  <p data-i18n="yourName"></p>
+  <input type="text" id="nameInput" maxlength="16" autocomplete="off">
+  <p class="small" id="roomInfo"></p>
+  <button class="good big" onclick="playerJoin()" data-i18n="enterBtn"></button>
+</div>
+
+<!-- PLAYER: GAME -->
+<div class="panel hidden" id="playerGame">
+  <div class="center"><span class="badge" id="pBadge"></span></div>
+  <p class="small center err" id="pConn"></p>
+  <div id="pBody" class="center"></div>
+  <div id="pCards"></div>
+</div>
+
+<script>
+const SONGS = [
+{t:"Hey Jude",a:"The Beatles",y:1968},
+{t:"(I Can't Get No) Satisfaction",a:"The Rolling Stones",y:1965},
+{t:"Like a Rolling Stone",a:"Bob Dylan",y:1965},
+{t:"Good Vibrations",a:"The Beach Boys",y:1966},
+{t:"Respect",a:"Aretha Franklin",y:1967},
+{t:"Purple Haze",a:"Jimi Hendrix",y:1967},
+{t:"What a Wonderful World",a:"Louis Armstrong",y:1967},
+{t:"The Sound of Silence",a:"Simon & Garfunkel",y:1965},
+{t:"I Heard It Through the Grapevine",a:"Marvin Gaye",y:1968},
+{t:"(Sittin' On) The Dock of the Bay",a:"Otis Redding",y:1968},
+{t:"Light My Fire",a:"The Doors",y:1967},
+{t:"A Change Is Gonna Come",a:"Sam Cooke",y:1964},
+{t:"I Want to Hold Your Hand",a:"The Beatles",y:1963},
+{t:"My Girl",a:"The Temptations",y:1964},
+{t:"California Dreamin'",a:"The Mamas & The Papas",y:1965},
+{t:"These Boots Are Made for Walkin'",a:"Nancy Sinatra",y:1966},
+{t:"You Really Got Me",a:"The Kinks",y:1964},
+{t:"Baby Love",a:"The Supremes",y:1964},
+{t:"Come Together",a:"The Beatles",y:1969},
+{t:"Paint It Black",a:"The Rolling Stones",y:1966},
+{t:"A Whiter Shade of Pale",a:"Procol Harum",y:1967},
+{t:"(You Make Me Feel Like) A Natural Woman",a:"Aretha Franklin",y:1967},
+{t:"My Generation",a:"The Who",y:1965},
+{t:"Brown Eyed Girl",a:"Van Morrison",y:1967},
+{t:"Born to Be Wild",a:"Steppenwolf",y:1968},
+{t:"Fortunate Son",a:"Creedence Clearwater Revival",y:1969},
+{t:"Everyday People",a:"Sly and the Family Stone",y:1968},
+{t:"Stop! In the Name of Love",a:"Diana Ross & The Supremes",y:1965},
+{t:"Bohemian Rhapsody",a:"Queen",y:1975},
+{t:"Stairway to Heaven",a:"Led Zeppelin",y:1971},
+{t:"Hotel California",a:"Eagles",y:1976},
+{t:"Dancing Queen",a:"ABBA",y:1976},
+{t:"Stayin' Alive",a:"Bee Gees",y:1977},
+{t:"Dreams",a:"Fleetwood Mac",y:1977},
+{t:"Heroes",a:"David Bowie",y:1977},
+{t:"Rocket Man",a:"Elton John",y:1972},
+{t:"Superstition",a:"Stevie Wonder",y:1972},
+{t:"I Want You Back",a:"The Jackson 5",y:1969},
+{t:"I Feel Love",a:"Donna Summer",y:1977},
+{t:"Ain't No Sunshine",a:"Bill Withers",y:1971},
+{t:"Imagine",a:"John Lennon",y:1971},
+{t:"Another Brick in the Wall",a:"Pink Floyd",y:1979},
+{t:"Le Freak",a:"Chic",y:1978},
+{t:"Let It Be",a:"The Beatles",y:1970},
+{t:"Bridge over Troubled Water",a:"Simon & Garfunkel",y:1970},
+{t:"Let's Stay Together",a:"Al Green",y:1971},
+{t:"It's Too Late",a:"Carole King",y:1971},
+{t:"Close to You",a:"The Carpenters",y:1970},
+{t:"Maggie May",a:"Rod Stewart",y:1971},
+{t:"Get It On",a:"T. Rex",y:1971},
+{t:"Long Train Runnin'",a:"The Doobie Brothers",y:1973},
+{t:"Bennie and the Jets",a:"Elton John",y:1973},
+{t:"No Woman, No Cry",a:"Bob Marley",y:1975},
+{t:"Waterloo",a:"ABBA",y:1974},
+{t:"That's the Way (I Like It)",a:"KC and the Sunshine Band",y:1975},
+{t:"More Than a Feeling",a:"Boston",y:1976},
+{t:"Fly Like an Eagle",a:"Steve Miller Band",y:1976},
+{t:"Take It Easy",a:"Eagles",y:1972},
+{t:"Car Wash",a:"Rose Royce",y:1976},
+{t:"Good Times",a:"Chic",y:1979},
+{t:"Heart of Glass",a:"Blondie",y:1979},
+{t:"Just What I Needed",a:"The Cars",y:1978},
+{t:"Y.M.C.A.",a:"Village People",y:1978},
+{t:"Billie Jean",a:"Michael Jackson",y:1983},
+{t:"Thriller",a:"Michael Jackson",y:1982},
+{t:"When Doves Cry",a:"Prince",y:1984},
+{t:"Like a Virgin",a:"Madonna",y:1984},
+{t:"Take On Me",a:"a-ha",y:1985},
+{t:"I Wanna Dance with Somebody",a:"Whitney Houston",y:1987},
+{t:"Another One Bites the Dust",a:"Queen",y:1980},
+{t:"Don't Stop Believin'",a:"Journey",y:1981},
+{t:"Girls Just Want to Have Fun",a:"Cyndi Lauper",y:1983},
+{t:"Sweet Child O' Mine",a:"Guns N' Roses",y:1987},
+{t:"With or Without You",a:"U2",y:1987},
+{t:"Everybody Wants to Rule the World",a:"Tears for Fears",y:1985},
+{t:"Livin' on a Prayer",a:"Bon Jovi",y:1986},
+{t:"Sweet Dreams (Are Made of This)",a:"Eurythmics",y:1983},
+{t:"Africa",a:"Toto",y:1982},
+{t:"Maniac",a:"Michael Sembello",y:1983},
+{t:"Kids in America",a:"Kim Wilde",y:1981},
+{t:"Wake Me Up Before You Go-Go",a:"Wham!",y:1984},
+{t:"Karma Chameleon",a:"Culture Club",y:1983},
+{t:"Hungry Like the Wolf",a:"Duran Duran",y:1982},
+{t:"Rosanna",a:"Toto",y:1982},
+{t:"Beat It",a:"Michael Jackson",y:1983},
+{t:"In the Air Tonight",a:"Phil Collins",y:1981},
+{t:"Every Breath You Take",a:"The Police",y:1983},
+{t:"Jump",a:"Van Halen",y:1984},
+{t:"How Will I Know",a:"Whitney Houston",y:1985},
+{t:"Careless Whisper",a:"Wham!",y:1984},
+{t:"Sledgehammer",a:"Peter Gabriel",y:1986},
+{t:"Greatest Love of All",a:"Whitney Houston",y:1986},
+{t:"Blue Monday",a:"New Order",y:1983},
+{t:"Don't You Want Me",a:"The Human League",y:1981},
+{t:"Need You Tonight",a:"INXS",y:1987},
+{t:"Just Can't Get Enough",a:"Depeche Mode",y:1981},
+{t:"Pour Some Sugar on Me",a:"Def Leppard",y:1987},
+{t:"Purple Rain",a:"Prince",y:1984},
+{t:"Once in a Lifetime",a:"Talking Heads",y:1980},
+{t:"Smells Like Teen Spirit",a:"Nirvana",y:1991},
+{t:"I Will Always Love You",a:"Whitney Houston",y:1992},
+{t:"Wonderwall",a:"Oasis",y:1995},
+{t:"Creep",a:"Radiohead",y:1992},
+{t:"No Scrubs",a:"TLC",y:1999},
+{t:"I Want It That Way",a:"Backstreet Boys",y:1999},
+{t:"...Baby One More Time",a:"Britney Spears",y:1998},
+{t:"My Heart Will Go On",a:"Céline Dion",y:1997},
+{t:"Wannabe",a:"Spice Girls",y:1996},
+{t:"Ironic",a:"Alanis Morissette",y:1995},
+{t:"Tears in Heaven",a:"Eric Clapton",y:1992},
+{t:"Basket Case",a:"Green Day",y:1994},
+{t:"Enter Sandman",a:"Metallica",y:1991},
+{t:"Losing My Religion",a:"R.E.M.",y:1991},
+{t:"Waterfalls",a:"TLC",y:1995},
+{t:"End of the Road",a:"Boyz II Men",y:1992},
+{t:"Hero",a:"Mariah Carey",y:1993},
+{t:"The Sign",a:"Ace of Base",y:1993},
+{t:"Un-Break My Heart",a:"Toni Braxton",y:1996},
+{t:"Don't Speak",a:"No Doubt",y:1996},
+{t:"Truly Madly Deeply",a:"Savage Garden",y:1997},
+{t:"Lovefool",a:"The Cardigans",y:1996},
+{t:"Kiss Me",a:"Sixpence None the Richer",y:1997},
+{t:"Barbie Girl",a:"Aqua",y:1997},
+{t:"Show Me Love",a:"Robyn",y:1997},
+{t:"All Star",a:"Smash Mouth",y:1999},
+{t:"Smooth",a:"Santana ft. Rob Thomas",y:1999},
+{t:"Genie in a Bottle",a:"Christina Aguilera",y:1999},
+{t:"Say My Name",a:"Destiny's Child",y:1999},
+{t:"I'm Every Woman",a:"Whitney Houston",y:1993},
+{t:"I'd Do Anything for Love",a:"Meat Loaf",y:1993},
+{t:"November Rain",a:"Guns N' Roses",y:1992},
+{t:"One",a:"U2",y:1991},
+{t:"Black or White",a:"Michael Jackson",y:1991},
+{t:"Two Princes",a:"Spin Doctors",y:1993},
+{t:"Crazy in Love",a:"Beyoncé",y:2003},
+{t:"Hey Ya!",a:"Outkast",y:2003},
+{t:"Yellow",a:"Coldplay",y:2000},
+{t:"Umbrella",a:"Rihanna",y:2007},
+{t:"Rehab",a:"Amy Winehouse",y:2006},
+{t:"One More Time",a:"Daft Punk",y:2000},
+{t:"Crazy",a:"Gnarls Barkley",y:2006},
+{t:"I Gotta Feeling",a:"Black Eyed Peas",y:2009},
+{t:"Since U Been Gone",a:"Kelly Clarkson",y:2004},
+{t:"Boulevard of Broken Dreams",a:"Green Day",y:2004},
+{t:"Seven Nation Army",a:"The White Stripes",y:2003},
+{t:"Hips Don't Lie",a:"Shakira",y:2006},
+{t:"I Kissed a Girl",a:"Katy Perry",y:2008},
+{t:"I'm Like a Bird",a:"Nelly Furtado",y:2000},
+{t:"Bootylicious",a:"Destiny's Child",y:2001},
+{t:"Fallin'",a:"Alicia Keys",y:2001},
+{t:"In the End",a:"Linkin Park",y:2001},
+{t:"Mr. Brightside",a:"The Killers",y:2003},
+{t:"Take Me Out",a:"Franz Ferdinand",y:2004},
+{t:"Chasing Cars",a:"Snow Patrol",y:2006},
+{t:"Big Girls Don't Cry",a:"Fergie",y:2007},
+{t:"Bleeding Love",a:"Leona Lewis",y:2007},
+{t:"No One",a:"Alicia Keys",y:2007},
+{t:"SexyBack",a:"Justin Timberlake",y:2006},
+{t:"I Write Sins Not Tragedies",a:"Panic! at the Disco",y:2005},
+{t:"Welcome to the Black Parade",a:"My Chemical Romance",y:2006},
+{t:"Single Ladies",a:"Beyoncé",y:2008},
+{t:"Poker Face",a:"Lady Gaga",y:2008},
+{t:"Live Your Life",a:"T.I. ft. Rihanna",y:2008},
+{t:"Low",a:"Flo Rida ft. T-Pain",y:2007},
+{t:"How to Save a Life",a:"The Fray",y:2005},
+{t:"Viva la Vida",a:"Coldplay",y:2008},
+{t:"Stronger",a:"Kanye West",y:2007},
+{t:"Rolling in the Deep",a:"Adele",y:2011},
+{t:"Somebody That I Used to Know",a:"Gotye",y:2011},
+{t:"Get Lucky",a:"Daft Punk",y:2013},
+{t:"Happy",a:"Pharrell Williams",y:2013},
+{t:"Uptown Funk",a:"Mark Ronson ft. Bruno Mars",y:2014},
+{t:"Shape of You",a:"Ed Sheeran",y:2017},
+{t:"Royals",a:"Lorde",y:2013},
+{t:"Chandelier",a:"Sia",y:2014},
+{t:"Radioactive",a:"Imagine Dragons",y:2012},
+{t:"Wake Me Up",a:"Avicii",y:2013},
+{t:"Bad Guy",a:"Billie Eilish",y:2019},
+{t:"New Rules",a:"Dua Lipa",y:2017},
+{t:"Sunflower",a:"Post Malone & Swae Lee",y:2019},
+{t:"Bad Romance",a:"Lady Gaga",y:2009},
+{t:"Firework",a:"Katy Perry",y:2010},
+{t:"Tik Tok",a:"Kesha",y:2010},
+{t:"Call Me Maybe",a:"Carly Rae Jepsen",y:2012},
+{t:"Blurred Lines",a:"Robin Thicke",y:2013},
+{t:"All About That Bass",a:"Meghan Trainor",y:2014},
+{t:"Shake It Off",a:"Taylor Swift",y:2014},
+{t:"24K Magic",a:"Bruno Mars",y:2016},
+{t:"Sorry",a:"Justin Bieber",y:2015},
+{t:"Work",a:"Rihanna",y:2016},
+{t:"Stressed Out",a:"Twenty One Pilots",y:2015},
+{t:"Clarity",a:"Zedd ft. Foxes",y:2012},
+{t:"Counting Stars",a:"OneRepublic",y:2013},
+{t:"We Found Love",a:"Rihanna ft. Calvin Harris",y:2011},
+{t:"Sugar",a:"Maroon 5",y:2015},
+{t:"7 Years",a:"Lukas Graham",y:2015},
+{t:"Havana",a:"Camila Cabello",y:2017},
+{t:"Circles",a:"Post Malone",y:2019},
+{t:"Location",a:"Khalid",y:2016},
+{t:"Bad Liar",a:"Selena Gomez",y:2017},
+{t:"Rockabye",a:"Clean Bandit ft. Sean Paul & Anne-Marie",y:2016},
+{t:"Blinding Lights",a:"The Weeknd",y:2019},
+{t:"Drivers License",a:"Olivia Rodrigo",y:2021},
+{t:"As It Was",a:"Harry Styles",y:2022},
+{t:"Levitating",a:"Dua Lipa",y:2020},
+{t:"Flowers",a:"Miley Cyrus",y:2023},
+{t:"Say So",a:"Doja Cat",y:2020},
+{t:"Heat Waves",a:"Glass Animals",y:2020},
+{t:"Anti-Hero",a:"Taylor Swift",y:2022},
+{t:"Espresso",a:"Sabrina Carpenter",y:2024},
+{t:"Vampire",a:"Olivia Rodrigo",y:2023},
+{t:"Dynamite",a:"BTS",y:2020},
+{t:"Old Town Road",a:"Lil Nas X",y:2019},
+{t:"Savage",a:"Megan Thee Stallion",y:2020},
+{t:"Peaches",a:"Justin Bieber",y:2021},
+{t:"Bad Habits",a:"Ed Sheeran",y:2021},
+{t:"Easy on Me",a:"Adele",y:2021},
+{t:"About Damn Time",a:"Lizzo",y:2022},
+{t:"Calm Down",a:"Rema & Selena Gomez",y:2022},
+{t:"Snooze",a:"SZA",y:2022},
+{t:"Ella Baila Sola",a:"Peso Pluma & Eslabon Armado",y:2023},
+{t:"TQG",a:"Karol G & Shakira",y:2023},
+{t:"Greedy",a:"Tate McRae",y:2023},
+{t:"Good Luck, Babe!",a:"Chappell Roan",y:2024},
+{t:"Please Please Please",a:"Sabrina Carpenter",y:2024},
+{t:"Birds of a Feather",a:"Billie Eilish",y:2024},
+{t:"Not Like Us",a:"Kendrick Lamar",y:2024},
+];
+/* ================= I18N ================= */
+const STRINGS = {
+  ca: {
+    pageTitle:"Hitster casolà TV", mainTitle:"🎵 Hitster casolà TV",
+    hostBtn:"📺 Crea una partida (aquest dispositiu serà el taulell)",
+    hostNote:"El taulell és la tauleta o el mòbil que es queda a la taula. Els jugadors s'hi apunten amb el seu mòbil.",
+    joinWithCode:"O uneix-te a una partida amb el codi:", joinBtn:"Uneix-me",
+    joinScan:"Escaneja amb el mòbil per apuntar-te a la partida:", roomCode:"Codi de la partida",
+    startBtn:"Comença la partida", needTwo:"Calen almenys 2 jugadors connectats.",
+    fileWarn:"Obre aquesta pàgina des de l'adreça web (GitHub Pages) i no com a fitxer local, perquè els mòbils s'hi puguin connectar.",
+    hostError:"No s'ha pogut crear la sala ({e}). Comprova la connexió i recarrega la pàgina.",
+    yourName:"El teu nom (o el del teu equip):", enterBtn:"Entra", room:"Partida",
+    connecting:"Connectant…", notFound:"No trobem la partida. Comprova el codi i la connexió… (ho torno a provar)",
+    started:"La partida ja ha començat.", reconnecting:"Connexió perduda, reconnectant…",
+    lobbyWait:"Ja ets dins! Esperant que comenci la partida…", playersLabel:"Jugadors:",
+    drawBtn:"🎲 Gira una cançó nova", yourTurnDraw:"És el teu torn! Gira una cançó.",
+    hostWaitDraw:"{n}, gira una cançó des del teu mòbil!", waitTurn:"Torn de {n}. Esperant…",
+    searching:"🔎 Buscant cançó…", listenBoard:"Torn de {n}. Escolta la música!",
+    guessPrompt:"En quin rang creus que se situa l'any de la cançó?", answerSent:"Resposta enviada…",
+    listen:"▶️ Escolta", pause:"⏸ Pausa",
+    openYoutube:"🔗 Cançó sencera a YouTube", scanHint:"Opcional: escaneja el QR per sentir la cançó sencera a YouTube (cerca, sense registre).",
+    skipSong:"🔁 Cançó no disponible, prova'n una altra", continueBtn:"Continua ➡️",
+    remaining:"Cançons restants: ", turnOf:"Torn de: ", before:"Abans de ", after:"Després de ",
+    timeUp:"⏱️ Temps esgotat!", discard:"La cançó es descarta.", correctPrefix:"✅ Encertat! (", winsCard:" guanya aquesta fitxa.",
+    wrongPrefix:"❌ Fallat. (", winnerPrefix:"🏆 Guanya ", exhaustedSuffix:" (s'han acabat les cançons)",
+    myCards:"Les teves fitxes", disc:"(desconnectat)", newGameBtn:"Nova partida", openYoutubeShort:"YouTube"
+  },
+  en: {
+    pageTitle:"Homemade Hitster TV", mainTitle:"🎵 Homemade Hitster TV",
+    hostBtn:"📺 Create a game (this device will be the board)",
+    hostNote:"The board is the tablet or phone that stays on the table. Players join with their own phones.",
+    joinWithCode:"Or join a game with its code:", joinBtn:"Join",
+    joinScan:"Scan with your phone to join the game:", roomCode:"Game code",
+    startBtn:"Start game", needTwo:"At least 2 connected players are needed.",
+    fileWarn:"Open this page from its web address (GitHub Pages), not as a local file, so phones can connect.",
+    hostError:"Could not create the room ({e}). Check your connection and reload.",
+    yourName:"Your name (or team name):", enterBtn:"Enter", room:"Game",
+    connecting:"Connecting…", notFound:"Game not found. Check the code and your connection… (retrying)",
+    started:"The game has already started.", reconnecting:"Connection lost, reconnecting…",
+    lobbyWait:"You're in! Waiting for the game to start…", playersLabel:"Players:",
+    drawBtn:"🎲 Draw a new song", yourTurnDraw:"It's your turn! Draw a song.",
+    hostWaitDraw:"{n}, draw a song from your phone!", waitTurn:"{n}'s turn. Waiting…",
+    searching:"🔎 Looking for a song…", listenBoard:"{n}'s turn. Listen to the music!",
+    guessPrompt:"Which range do you think the song's year falls in?", answerSent:"Answer sent…",
+    listen:"▶️ Listen", pause:"⏸ Pause",
+    openYoutube:"🔗 Full song on YouTube", scanHint:"Optional: scan the QR to hear the full song on YouTube (search, no account).",
+    skipSong:"🔁 Song unavailable, try another", continueBtn:"Continue ➡️",
+    remaining:"Songs remaining: ", turnOf:"Turn: ", before:"Before ", after:"After ",
+    timeUp:"⏱️ Time's up!", discard:"The song is discarded.", correctPrefix:"✅ Correct! (", winsCard:" wins this card.",
+    wrongPrefix:"❌ Wrong. (", winnerPrefix:"🏆 Winner: ", exhaustedSuffix:" (no songs left)",
+    myCards:"Your cards", disc:"(offline)", newGameBtn:"New game", openYoutubeShort:"YouTube"
+  }
+};
+let LANG = 'ca';
+try { LANG = localStorage.getItem('hitsterLang') || ((navigator.language||'').toLowerCase().indexOf('en')===0 ? 'en' : 'ca'); } catch(e){}
+function t(k,v){
+  let s = STRINGS[LANG][k]; if(s===undefined) s = STRINGS.ca[k]; if(s===undefined) s = k;
+  if(v) for(const x in v) s = s.split('{'+x+'}').join(v[x]);
+  return s;
+}
+const $ = id => document.getElementById(id);
+function esc(s){ return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function setLang(l){
+  LANG = l; try{ localStorage.setItem('hitsterLang', l); }catch(e){}
+  applyStatic(); rerender();
+}
+function applyStatic(){
+  document.documentElement.lang = LANG; document.title = t('pageTitle');
+  $('langCa').classList.toggle('active', LANG==='ca'); $('langEn').classList.toggle('active', LANG==='en');
+  document.querySelectorAll('[data-i18n]').forEach(e=>{ e.textContent = t(e.dataset.i18n); });
+  updAudioBtns();
+}
+function rerender(){
+  if(ROLE==='host') renderHost(); else if(ROLE==='player') renderPlayer();
+  else if(ROLE==='joining') $('roomInfo').textContent = t('room')+': '+P.room;
+}
+
+/* ================= UTILITATS ================= */
+let ROLE = null; // 'host' | 'joining' | 'player'
+function show(id){
+  ['modeScreen','hostLobby','hostGame','winnerScreen','joinScreen','playerGame'].forEach(x=>$(x).classList.toggle('hidden', x!==id));
+}
+function shuffle(arr){ const a=arr.slice(); for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+function randCode(){ const A='ABCDEFGHJKLMNPQRSTUVWXYZ'; let s=''; for(let i=0;i<4;i++) s+=A[Math.floor(Math.random()*A.length)]; return s; }
+function makeQR(id,text,size){ const box=$(id); box.innerHTML=''; new QRCode(box,{text:text,width:size,height:size,correctLevel:QRCode.CorrectLevel.M}); }
+function fmtSecs(ms){ return Math.max(0, Math.ceil(ms/1000)); }
+const PEER_PREFIX = 'hitsterdiy-';
+
+// Evita que la pantalla es bloquegi (si el navegador ho permet)
+let wakeLock = null;
+async function keepAwake(){
+  try{ if(navigator.wakeLock){ wakeLock = await navigator.wakeLock.request('screen'); } }catch(e){}
+}
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible' && ROLE && ROLE!=='joining') keepAwake(); });
+
+/* ================= ÀUDIO ================= */
+const audio = new Audio();
+audio.preload = 'auto';
+const SILENT = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+let audioUnlocked = false;
+// Cal cridar-ho dins d'un toc de l'usuari (iOS bloqueja el so si no)
+function unlockAudio(){
+  if(audioUnlocked) return;
+  try{
+    audio.loop = false; audio.src = SILENT;
+    const p = audio.play();
+    if(p && p.then) p.then(()=>{ audio.pause(); audioUnlocked = true; }).catch(()=>{});
+  }catch(e){}
+}
+function playUrl(url){
+  audio.loop = true; audio.src = url;
+  const p = audio.play();
+  if(p && p.catch) p.catch(()=>{ updAudioBtns(); });
+}
+function stopAudio(){ try{ audio.pause(); }catch(e){} }
+function toggleAudio(){ if(audio.paused){ const p=audio.play(); if(p&&p.catch) p.catch(()=>{}); } else audio.pause(); }
+function updAudioBtns(){
+  document.querySelectorAll('.audioBtn').forEach(b=>{ b.textContent = audio.paused ? t('listen') : t('pause'); });
+}
+audio.addEventListener('play', updAudioBtns);
+audio.addEventListener('pause', updAudioBtns);
+
+/* ================= CERCA D'ÀUDIO (iTunes, 30 s, sense compte) ================= */
+function itunes(term){
+  return new Promise((res,rej)=>{
+    const cb = 'itcb'+Date.now()+Math.floor(Math.random()*100000);
+    const s = document.createElement('script');
+    const to = setTimeout(()=>{ cleanup(); rej(new Error('timeout')); }, 7000);
+    function cleanup(){ clearTimeout(to); try{ delete window[cb]; }catch(e){ window[cb]=undefined; } if(s.parentNode) s.parentNode.removeChild(s); }
+    window[cb] = d => { cleanup(); res(d); };
+    s.onerror = ()=>{ cleanup(); rej(new Error('error')); };
+    s.src = 'https://itunes.apple.com/search?media=music&entity=song&limit=10&term='+encodeURIComponent(term)+'&callback='+cb;
+    document.head.appendChild(s);
+  });
+}
+function norm(s){ return String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,''); }
+function mainArtist(a){ return a.split(/\s+(?:ft\.?|feat\.?|featuring)\s+|\s+&\s+|,\s*/i)[0]; }
+function pickPreview(song, results){
+  const nt = norm(song.t), na = norm(mainArtist(song.a));
+  const bad = /karaoke|tribute|lullaby|backing track|originally performed|made famous|in the style of/i;
+  const c = (results||[]).filter(r=> r.previewUrl
+    && !bad.test([r.trackName,r.artistName,r.collectionName].join(' '))
+    && (norm(r.artistName).indexOf(na)>=0 || na.indexOf(norm(r.artistName))>=0)
+    && (norm(r.trackName).indexOf(nt)>=0 || nt.indexOf(norm(r.trackName))>=0));
+  if(!c.length) return null;
+  const pen = r => /live|remix|acoustic|demo|version|edit/i.test(r.trackName) ? 1 : 0;
+  c.sort((a,b)=>pen(a)-pen(b));
+  return c[0].previewUrl;
+}
+async function findPreview(song){
+  try{ const d = await itunes(song.t+' '+mainArtist(song.a)); return pickPreview(song, d.results); }
+  catch(e){ return null; }
+}
+
+/* ================= RANGS ================= */
+function buildRanges(cards){
+  const u = [...new Set(cards.map(c=>c.y))].sort((a,b)=>a-b);
+  const r = [{k:'b',y:u[0]}];
+  for(let i=0;i<u.length-1;i++) r.push({k:'m',lo:u[i],hi:u[i+1]});
+  r.push({k:'a',y:u[u.length-1]});
+  return r;
+}
+function inRange(r,y){ if(r.k==='b') return y<=r.y; if(r.k==='a') return y>=r.y; return y>=r.lo && y<=r.hi; }
+function rangeLabel(r){ if(r.k==='b') return t('before')+r.y; if(r.k==='a') return t('after')+r.y; return r.lo+' – '+r.hi; }
+function revealHTML(rv){
+  const s = '<strong>'+esc(rv.song.t)+'</strong> — '+esc(rv.song.a)+' ('+rv.song.y+')';
+  const rl = rv.range ? rangeLabel(rv.range) : '';
+  if(rv.res==='time') return t('timeUp')+'<br>'+s+'<br>'+t('discard');
+  if(rv.res==='ok') return t('correctPrefix')+rl+')<br>'+s+'<br>'+esc(rv.team)+t('winsCard');
+  return t('wrongPrefix')+rl+')<br>'+s+'<br>'+t('discard');
+}
+function cardsHTML(cards){
+  return cards.slice().sort((a,b)=>a.y-b.y).map(c=>'<div class="card"><span>'+esc(c.t)+' — '+esc(c.a)+'</span><span class="yr">'+c.y+'</span></div>').join('');
+}
+
+/* ================= TAULELL (HOST) ================= */
+let peer = null, lastJoinQR = '';
+const G = {phase:'lobby', players:[], order:[], turn:0, song:null, pool:[], ranges:[], deadline:0, seq:0,
+           reveal:null, previewUrl:null, room:'', busy:false, timer:null, nextTimer:null, winner:null, exhausted:false, hostErr:''};
+
+function joinUrl(){ return location.origin + location.pathname + '?room=' + G.room; }
+
+function startHost(){
+  ROLE = 'host'; unlockAudio(); keepAwake();
+  G.room = randCode(); createHostPeer(); renderHost();
+}
+function createHostPeer(){
+  if(peer){ try{ peer.destroy(); }catch(e){} }
+  peer = new Peer(PEER_PREFIX + G.room);
+  peer.on('open', ()=>{ G.hostErr=''; renderHost(); });
+  peer.on('connection', conn => setupConn(conn));
+  peer.on('disconnected', ()=>{ try{ peer.reconnect(); }catch(e){} });
+  peer.on('error', err=>{
+    if(err.type==='unavailable-id'){ G.room = randCode(); createHostPeer(); }
+    else if(err.type==='network' || err.type==='server-error' || err.type==='socket-error' || err.type==='socket-closed'){ G.hostErr = err.type; renderHost(); }
+  });
+}
+function setupConn(conn){
+  conn.on('data', m => onHostMsg(conn, m));
+  conn.on('close', ()=>{ const p = G.players.find(x=>x.conn===conn); if(p){ p.connected=false; hostChanged(); } });
+  conn.on('error', ()=>{});
+}
+function turnPlayer(){ return G.order.length ? G.players[G.order[G.turn]] : null; }
+function onHostMsg(conn, m){
+  if(!m || !m.type) return;
+  if(m.type==='join'){
+    let p = G.players.find(x=>x.key===m.key);
+    if(p){ p.conn = conn; p.connected = true; }
+    else if(G.phase==='lobby'){
+      let name = String(m.name||'').trim().slice(0,16) || ('Player '+(G.players.length+1));
+      let base = name, n = 2;
+      while(G.players.some(x=>x.name===name)) name = base+' '+(n++);
+      p = {key:String(m.key).slice(0,24), name:name, cards:[], conn:conn, connected:true};
+      G.players.push(p);
+    } else { try{ conn.send({type:'rejected'}); }catch(e){} return; }
+    hostChanged(); return;
+  }
+  const p = G.players.find(x=>x.conn===conn);
+  if(!p || turnPlayer()!==p) return;
+  if(m.type==='draw' && G.phase==='draw') hostDraw();
+  else if(m.type==='guess' && G.phase==='guess') hostGuess(m.idx);
+  else if(m.type==='next' && G.phase==='reveal') hostNext();
+}
+function stateFor(p){
+  const tp = turnPlayer(), me = (tp===p);
+  return { type:'state', phase:G.phase, name:p.name, cards:p.cards.map(c=>({t:c.t,a:c.a,y:c.y})),
+    turnName: tp ? tp.name : '', isMe: me,
+    ranges: (G.phase==='guess' && me) ? G.ranges : null,
+    msLeft: G.phase==='guess' ? Math.max(0, G.deadline-Date.now()) : 0,
+    audio: (G.phase==='guess' && me) ? G.previewUrl : null, seq:G.seq,
+    reveal:G.reveal, remaining:G.pool.length,
+    players:G.players.map(q=>({name:q.name,n:q.cards.length,on:q.connected})),
+    winner:G.winner, exhausted:G.exhausted };
+}
+function broadcast(){
+  G.players.forEach(p=>{ if(p.connected && p.conn && p.conn.open){ try{ p.conn.send(stateFor(p)); }catch(e){} } });
+}
+function hostChanged(){ renderHost(); broadcast(); }
+
+function hostStart(){
+  G.players = G.players.filter(p=>p.connected);
+  if(G.players.length<2) return;
+  unlockAudio();
+  G.pool = shuffle(SONGS);
+  G.players.forEach(p=>{ p.cards = [G.pool.pop()]; });
+  G.order = G.players.map((_,i)=>i).sort((a,b)=>G.players[a].cards[0].y - G.players[b].cards[0].y);
+  G.turn = 0; G.phase = 'draw'; G.reveal = null; G.song = null;
+  hostChanged();
+}
+
+async function hostDraw(){
+  if(G.busy) return;
+  if(!(G.phase==='draw' || G.phase==='guess')) return;
+  unlockAudio();
+  G.busy = true; clearInterval(G.timer); stopAudio();
+  G.phase = 'searching'; hostChanged();
+  let found = null, tries = 0;
+  while(!found && G.pool.length && tries<15){
+    const song = G.pool.pop(); tries++;
+    renderHost();
+    const url = await findPreview(song);
+    if(url) found = {song:song, url:url};
+  }
+  G.busy = false;
+  if(!found){
+    if(!G.pool.length){ endByExhaustion(); return; }
+    G.phase = 'draw'; hostChanged(); return;
+  }
+  const tp = turnPlayer();
+  G.song = found.song; G.previewUrl = found.url; G.seq++;
+  G.ranges = buildRanges(tp.cards);
+  G.phase = 'guess'; G.deadline = Date.now() + 120000;
+  startHostTimer();
+  const ytUrl = 'https://www.youtube.com/results?search_query=' + encodeURIComponent(G.song.t+' '+G.song.a);
+  makeQR('songQR', ytUrl, 180); $('ytLink').href = ytUrl;
+  playUrl(G.previewUrl);
+  hostChanged();
+}
+function startHostTimer(){
+  clearInterval(G.timer);
+  G.timer = setInterval(()=>{
+    const ms = G.deadline - Date.now();
+    const el = $('timer'); el.textContent = fmtSecs(ms); el.classList.toggle('warn', ms<=20000);
+    if(ms<=0){ clearInterval(G.timer); resolveRound(null); }
+  }, 250);
+}
+function hostGuess(idx){
+  if(G.phase!=='guess') return;
+  clearInterval(G.timer);
+  resolveRound(Number.isInteger(idx) ? idx : null);
+}
+function resolveRound(idx){
+  const p = turnPlayer();
+  const r = (idx!==null && G.ranges[idx]) ? G.ranges[idx] : null;
+  let res;
+  if(!r) res = 'time';
+  else if(inRange(r, G.song.y)){ res = 'ok'; p.cards.push(G.song); }
+  else res = 'bad';
+  G.reveal = {res:res, song:{t:G.song.t,a:G.song.a,y:G.song.y}, range:r, team:p.name};
+  stopAudio();
+  if(p.cards.length>=9){ G.phase='end'; G.winner=p.name; }
+  else { G.phase='reveal'; clearTimeout(G.nextTimer); G.nextTimer = setTimeout(hostNext, 9000); }
+  hostChanged();
+}
+function hostNext(){
+  if(G.phase!=='reveal') return;
+  clearTimeout(G.nextTimer);
+  G.turn = (G.turn+1) % G.order.length;
+  G.phase = 'draw'; G.reveal = null; G.song = null;
+  hostChanged();
+}
+function endByExhaustion(){
+  let best = G.players[0];
+  G.players.forEach(p=>{ if(p.cards.length>best.cards.length) best=p; });
+  G.winner = best.name; G.exhausted = true; G.phase = 'end'; G.reveal = null;
+  hostChanged();
+}
+
+function renderHost(){
+  if(ROLE!=='host') return;
+  if(G.phase==='lobby'){ renderLobby(); return; }
+  if(G.phase==='end'){
+    show('winnerScreen'); $('remaining').classList.add('hidden');
+    $('winnerText').textContent = t('winnerPrefix') + G.winner + (G.exhausted ? t('exhaustedSuffix') : '');
+    const wr = $('winnerReveal'); wr.classList.toggle('hidden', !G.reveal);
+    if(G.reveal) wr.innerHTML = revealHTML(G.reveal);
+    return;
+  }
+  show('hostGame');
+  $('remaining').classList.remove('hidden'); $('remaining').textContent = t('remaining') + G.pool.length;
+  const tp = turnPlayer();
+  $('turnBadge').textContent = t('turnOf') + tp.name;
+  $('teamGrid').innerHTML = G.players.map((p,i)=>
+    '<div class="team-box'+(p===tp?' active':'')+'"><h3>'+esc(p.name)+' ('+p.cards.length+'/9)'+(p.connected?'':' '+t('disc'))+'</h3>'+cardsHTML(p.cards)+'</div>').join('');
+  const ph = G.phase;
+  $('hostStatus').textContent = ph==='draw' ? t('hostWaitDraw',{n:tp.name}) : ph==='searching' ? t('searching') : ph==='guess' ? t('listenBoard',{n:tp.name}) : '';
+  $('hostStatus').classList.toggle('hidden', ph==='reveal');
+  $('songArea').classList.toggle('hidden', ph!=='guess');
+  $('hostDrawBtn').classList.toggle('hidden', ph!=='draw');
+  $('hostNextBtn').classList.toggle('hidden', ph!=='reveal');
+  const rb = $('revealBox'); rb.classList.toggle('hidden', ph!=='reveal');
+  if(ph==='reveal' && G.reveal) rb.innerHTML = revealHTML(G.reveal);
+  updAudioBtns();
+}
+function renderLobby(){
+  show('hostLobby');
+  $('roomCodeBig').textContent = G.room;
+  const url = joinUrl(); $('joinUrlText').textContent = url;
+  if(lastJoinQR!==url){ makeQR('joinQR', url, 240); lastJoinQR = url; }
+  $('lobbyPlayers').innerHTML = G.players.length
+    ? G.players.map(p=>'<span class="chip'+(p.connected?'':' off')+'">'+esc(p.name)+'</span>').join('')
+    : '';
+  const n = G.players.filter(p=>p.connected).length;
+  $('startBtn').disabled = n<2;
+  let hint = '';
+  if(G.hostErr) hint = t('hostError',{e:G.hostErr});
+  else if(location.protocol==='file:') hint = t('fileWarn');
+  else if(n<2) hint = t('needTwo');
+  $('lobbyHint').textContent = hint;
+}
+
+/* ================= JUGADOR (MÒBIL) ================= */
+const P = {room:'', key:'', name:'', peer:null, conn:null, last:null, playedSeq:-1, joined:false, connected:false, rt:null, err:'', leaving:false, deadline:0, answered:false};
+try{ P.key = localStorage.getItem('hitsterKey') || ''; }catch(e){}
+if(!P.key){ P.key = Math.random().toString(36).slice(2,10)+Math.random().toString(36).slice(2,6); try{ localStorage.setItem('hitsterKey',P.key); }catch(e){} }
+
+function joinByCode(){
+  const c = $('codeInput').value.trim().toUpperCase();
+  if(c.length===4) startPlayer(c);
+}
+function startPlayer(code){
+  ROLE = 'joining'; P.room = code;
+  show('joinScreen'); $('roomInfo').textContent = t('room')+': '+code;
+  try{ $('nameInput').value = localStorage.getItem('hitsterName') || ''; }catch(e){}
+}
+function playerJoin(){
+  const name = $('nameInput').value.trim().slice(0,16);
+  if(!name) { $('nameInput').focus(); return; }
+  try{ localStorage.setItem('hitsterName', name); }catch(e){}
+  unlockAudio(); keepAwake();
+  P.name = name; P.joined = true; ROLE = 'player'; P.err = '';
+  show('playerGame'); renderPlayer();
+  connectToHost();
+}
+function scheduleReconnect(){
+  if(P.rt || P.leaving) return;
+  P.rt = setTimeout(()=>{ P.rt = null; connectToHost(); }, 2500);
+}
+function connectToHost(){
+  if(P.leaving) return;
+  if(P.peer){ try{ P.peer.destroy(); }catch(e){} }
+  const pr = new Peer(); P.peer = pr;
+  pr.on('open', ()=>{
+    if(P.peer!==pr) return;
+    const c = pr.connect(PEER_PREFIX + P.room, {reliable:true}); P.conn = c;
+    c.on('open', ()=>{ if(P.conn!==c) return; P.connected = true; P.err = ''; c.send({type:'join', key:P.key, name:P.name}); renderPlayer(); });
+    c.on('data', onPlayerMsg);
+    c.on('close', ()=>{ if(P.conn!==c) return; P.connected = false; renderPlayer(); scheduleReconnect(); });
+    c.on('error', ()=>{});
+  });
+  pr.on('error', err=>{
+    if(P.peer!==pr) return;
+    P.connected = false;
+    P.err = (err.type==='peer-unavailable') ? 'notFound' : '';
+    renderPlayer(); scheduleReconnect();
+  });
+}
+function onPlayerMsg(m){
+  if(!m) return;
+  if(m.type==='rejected'){ P.leaving = true; P.err = 'started'; renderPlayer(); return; }
+  if(m.type!=='state') return;
+  const prevPhase = P.last ? P.last.phase : null;
+  P.last = m; P.deadline = Date.now() + m.msLeft;
+  if(m.phase!=='guess' || prevPhase!=='guess') P.answered = false;
+  if(m.audio){ if(m.seq!==P.playedSeq){ P.playedSeq = m.seq; playUrl(m.audio); } }
+  else stopAudio();
+  renderPlayer();
+}
+function sendMsg(o){ if(P.conn && P.conn.open){ try{ P.conn.send(o); }catch(e){} } }
+function sendDraw(){ unlockAudio(); sendMsg({type:'draw'}); }
+function sendNext(){ sendMsg({type:'next'}); }
+function sendGuess(i){ if(P.answered) return; P.answered = true; sendMsg({type:'guess', idx:i}); renderPlayer(); }
+
+function renderPlayer(){
+  if(ROLE!=='player') return;
+  const m = P.last, body = $('pBody');
+  $('pConn').textContent = (P.last && !P.connected && !P.leaving) ? t('reconnecting') : '';
+  if(!m){
+    $('pBadge').textContent = P.name; $('pCards').innerHTML = '';
+    body.innerHTML = '<p class="status'+(P.err?' err':'')+'">'+esc(P.err ? t(P.err) : t('connecting'))+'</p>';
+    return;
+  }
+  $('pBadge').textContent = m.name + (m.phase==='lobby' ? '' : ' ('+m.cards.length+'/9)');
+  let h = '';
+  const ph = m.phase;
+  if(ph==='lobby'){
+    h = '<p class="status">'+t('lobbyWait')+'</p><div class="chips">'+m.players.map(p=>'<span class="chip'+(p.on?'':' off')+'">'+esc(p.name)+'</span>').join('')+'</div>';
+  } else if(ph==='draw'){
+    h = m.isMe ? '<p class="status">'+t('yourTurnDraw')+'</p><button class="good big" onclick="sendDraw()">'+t('drawBtn')+'</button>'
+               : '<p class="status">'+t('waitTurn',{n:esc(m.turnName)})+'</p>';
+  } else if(ph==='searching'){
+    h = '<p class="status">'+t('searching')+'</p>';
+  } else if(ph==='guess'){
+    if(m.isMe){
+      h = '<div class="timer" id="pTimer">'+fmtSecs(P.deadline-Date.now())+'</div>'
+        + '<button class="secondary audioBtn" onclick="toggleAudio()"></button>';
+      if(P.answered) h += '<p class="status">'+t('answerSent')+'</p>';
+      else h += '<p>'+t('guessPrompt')+'</p>'+m.ranges.map((r,i)=>'<button class="range" onclick="sendGuess('+i+')">'+esc(rangeLabel(r))+'</button>').join('');
+    } else {
+      h = '<div class="timer" id="pTimer">'+fmtSecs(P.deadline-Date.now())+'</div><p class="status">'+t('listenBoard',{n:esc(m.turnName)})+'</p>';
+    }
+  } else if(ph==='reveal'){
+    h = '<div class="reveal">'+(m.reveal?revealHTML(m.reveal):'')+'</div>' + (m.isMe ? '<button onclick="sendNext()">'+t('continueBtn')+'</button>' : '');
+  } else if(ph==='end'){
+    h = '<h2 style="color:var(--accent2)">'+t('winnerPrefix')+esc(m.winner||'')+(m.exhausted?t('exhaustedSuffix'):'')+'</h2>'
+      + (m.reveal?'<div class="reveal">'+revealHTML(m.reveal)+'</div>':'')
+      + '<button onclick="location.reload()">'+t('newGameBtn')+'</button>';
+  }
+  body.innerHTML = h;
+  $('pCards').innerHTML = (ph==='lobby') ? '' : '<hr><p class="small">'+t('myCards')+'</p>'+cardsHTML(m.cards);
+  $('remaining').classList.toggle('hidden', ph==='lobby'); $('remaining').textContent = t('remaining')+m.remaining;
+  updAudioBtns();
+}
+setInterval(()=>{
+  if(ROLE==='player' && P.last && P.last.phase==='guess'){
+    const el = $('pTimer'); if(el){ const ms = P.deadline-Date.now(); el.textContent = fmtSecs(ms); el.classList.toggle('warn', ms<=20000); }
+  }
+}, 250);
+
+/* ================= ARRENCADA ================= */
+applyStatic();
+(function init(){
+  const room = (new URLSearchParams(location.search).get('room')||'').toUpperCase();
+  if(/^[A-Z]{4}$/.test(room)) startPlayer(room);
+  else show('modeScreen');
+})();
+</script>
+</body>
+</html>
