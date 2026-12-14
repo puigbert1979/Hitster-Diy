@@ -80,6 +80,7 @@
   <p class="small" id="joinUrlText"></p>
   <p><span data-i18n="roomCode"></span><br><span id="roomCodeBig" class="roomcode"></span></p>
   <div id="lobbyPlayers" class="chips"></div>
+  <p><label><input type="checkbox" id="ytOnly"> <span data-i18n="ytOnly"></span></label></p>
   <button id="startBtn" class="good big" onclick="hostStart()" data-i18n="startBtn"></button>
   <p class="small err" id="lobbyHint"></p>
 </div>
@@ -378,7 +379,12 @@ const STRINGS = {
     guessPrompt:"En quin rang creus que se situa l'any de la cançó?", answerSent:"Resposta enviada…",
     listen:"▶️ Escolta", pause:"⏸ Pausa",
     openYoutube:"🔗 Cançó sencera a YouTube", scanHint:"Opcional: escaneja el QR per sentir la cançó sencera a YouTube (cerca, sense registre).",
-    skipSong:"🔁 Cançó no disponible, prova'n una altra", continueBtn:"Continua ➡️",
+    skipSong:"🔁 Cançó no disponible, prova'n una altra",
+    ytOnly:"Només YouTube (sense àudio automàtic: s'escolta amb el QR o l'enllaç)",
+    ytModeStatus:"🔗 Escaneja el QR (o toca l'enllaç al mòbil) per escoltar la cançó a YouTube.",
+    noMatch:"⚠️ No he trobat àudio per a les cançons provades. Torna-ho a provar.",
+    noAudio:"⚠️ No s'ha pogut carregar l'àudio. Escaneja el QR per escoltar-la a YouTube.",
+    noAudioPhone:"Sense àudio automàtic: escaneja el QR del taulell per escoltar-la a YouTube.", continueBtn:"Continua ➡️",
     remaining:"Cançons restants: ", turnOf:"Torn de: ", before:"Abans de ", after:"Després de ",
     timeUp:"⏱️ Temps esgotat!", discard:"La cançó es descarta.", correctPrefix:"✅ Encertat! (", winsCard:" guanya aquesta fitxa.",
     wrongPrefix:"❌ Fallat. (", winnerPrefix:"🏆 Guanya ", exhaustedSuffix:" (s'han acabat les cançons)",
@@ -403,7 +409,12 @@ const STRINGS = {
     guessPrompt:"Which range do you think the song's year falls in?", answerSent:"Answer sent…",
     listen:"▶️ Listen", pause:"⏸ Pause",
     openYoutube:"🔗 Full song on YouTube", scanHint:"Optional: scan the QR to hear the full song on YouTube (search, no account).",
-    skipSong:"🔁 Song unavailable, try another", continueBtn:"Continue ➡️",
+    skipSong:"🔁 Song unavailable, try another",
+    ytOnly:"YouTube only (no automatic audio: listen via the QR or link)",
+    ytModeStatus:"🔗 Scan the QR (or tap the link on your phone) to listen to the song on YouTube.",
+    noMatch:"⚠️ No audio found for the songs tried. Please try again.",
+    noAudio:"⚠️ Audio could not be loaded. Scan the QR to listen on YouTube.",
+    noAudioPhone:"No automatic audio: scan the board's QR to listen on YouTube.", continueBtn:"Continue ➡️",
     remaining:"Songs remaining: ", turnOf:"Turn: ", before:"Before ", after:"After ",
     timeUp:"⏱️ Time's up!", discard:"The song is discarded.", correctPrefix:"✅ Correct! (", winsCard:" wins this card.",
     wrongPrefix:"❌ Wrong. (", winnerPrefix:"🏆 Winner: ", exhaustedSuffix:" (no songs left)",
@@ -480,16 +491,16 @@ audio.addEventListener('play', updAudioBtns);
 audio.addEventListener('pause', updAudioBtns);
 
 /* ================= CERCA D'ÀUDIO (iTunes, 30 s, sense compte) ================= */
-function itunes(term){
+function jsonp(url, cbParam){
   return new Promise((res,rej)=>{
-    const cb = 'itcb'+Date.now()+Math.floor(Math.random()*100000);
-    const s = document.createElement('script');
+    const cb = 'jp'+Date.now()+Math.floor(Math.random()*100000);
+    const sc = document.createElement('script');
     const to = setTimeout(()=>{ cleanup(); rej(new Error('timeout')); }, 7000);
-    function cleanup(){ clearTimeout(to); try{ delete window[cb]; }catch(e){ window[cb]=undefined; } if(s.parentNode) s.parentNode.removeChild(s); }
+    function cleanup(){ clearTimeout(to); try{ delete window[cb]; }catch(e){ window[cb]=undefined; } if(sc.parentNode) sc.parentNode.removeChild(sc); }
     window[cb] = d => { cleanup(); res(d); };
-    s.onerror = ()=>{ cleanup(); rej(new Error('error')); };
-    s.src = 'https://itunes.apple.com/search?media=music&entity=song&limit=10&term='+encodeURIComponent(term)+'&callback='+cb;
-    document.head.appendChild(s);
+    sc.onerror = ()=>{ cleanup(); rej(new Error('error')); };
+    sc.src = url + '&' + cbParam + '=' + cb;
+    document.head.appendChild(sc);
   });
 }
 function norm(s){ return String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,''); }
@@ -497,19 +508,32 @@ function mainArtist(a){ return a.split(/\s+(?:ft\.?|feat\.?|featuring)\s+|\s+&\s
 function pickPreview(song, results){
   const nt = norm(song.t), na = norm(mainArtist(song.a));
   const bad = /karaoke|tribute|lullaby|backing track|originally performed|made famous|in the style of/i;
-  const c = (results||[]).filter(r=> r.previewUrl
-    && !bad.test([r.trackName,r.artistName,r.collectionName].join(' '))
-    && (norm(r.artistName).indexOf(na)>=0 || na.indexOf(norm(r.artistName))>=0)
-    && (norm(r.trackName).indexOf(nt)>=0 || nt.indexOf(norm(r.trackName))>=0));
+  const ok = (results||[]).filter(r=> r && r.previewUrl && !bad.test([r.trackName,r.artistName,r.collectionName].join(' '))
+    && (norm(r.artistName).indexOf(na)>=0 || na.indexOf(norm(r.artistName))>=0));
+  let c = ok.filter(r=> norm(r.trackName).indexOf(nt)>=0 || nt.indexOf(norm(r.trackName))>=0);
+  if(!c.length){ const p = nt.slice(0,6); c = ok.filter(r=> norm(r.trackName).indexOf(p)===0); }
   if(!c.length) return null;
   const pen = r => /live|remix|acoustic|demo|version|edit/i.test(r.trackName) ? 1 : 0;
   c.sort((a,b)=>pen(a)-pen(b));
   return c[0].previewUrl;
 }
+// Prova iTunes i, si no, Deezer (previsualitzacions de 30 s, sense compte).
+// Retorna {url} si en troba; {net:true} si les dues fonts han fallat per xarxa.
 async function findPreview(song){
-  try{ const d = await itunes(song.t+' '+mainArtist(song.a)); return pickPreview(song, d.results); }
-  catch(e){ return null; }
+  const term = song.t+' '+mainArtist(song.a);
+  let errs = 0;
+  try{
+    const d = await jsonp('https://itunes.apple.com/search?media=music&entity=song&limit=10&term='+encodeURIComponent(term), 'callback');
+    const u = pickPreview(song, d.results); if(u) return {url:u};
+  }catch(e){ errs++; }
+  try{
+    const d = await jsonp('https://api.deezer.com/search?limit=10&output=jsonp&q='+encodeURIComponent(term), 'callback');
+    const rs = (d.data||[]).map(x=>({previewUrl:x.preview, trackName:x.title, artistName:x.artist&&x.artist.name, collectionName:x.album&&x.album.title}));
+    const u = pickPreview(song, rs); if(u) return {url:u};
+  }catch(e){ errs++; }
+  return {url:null, net: errs>=2};
 }
+const sleep = ms => new Promise(r=>setTimeout(r,ms));
 
 /* ================= RANGS ================= */
 function buildRanges(cards){
@@ -535,7 +559,7 @@ function cardsHTML(cards){
 /* ================= TAULELL (HOST) ================= */
 let peer = null, lastJoinQR = '';
 const G = {phase:'lobby', players:[], order:[], turn:0, song:null, pool:[], ranges:[], deadline:0, seq:0,
-           reveal:null, previewUrl:null, room:'', busy:false, timer:null, nextTimer:null, winner:null, exhausted:false, hostErr:''};
+           reveal:null, previewUrl:null, noAudio:false, ytOnly:false, ytUrl:'', notice:'', room:'', busy:false, timer:null, nextTimer:null, winner:null, exhausted:false, hostErr:''};
 
 function joinUrl(){ return location.origin + location.pathname + '?room=' + G.room; }
 
@@ -589,7 +613,8 @@ function stateFor(p){
     audio: (G.phase==='guess' && me) ? G.previewUrl : null, seq:G.seq,
     reveal:G.reveal, remaining:G.pool.length,
     players:G.players.map(q=>({name:q.name,n:q.cards.length,on:q.connected})),
-    winner:G.winner, exhausted:G.exhausted };
+    winner:G.winner, exhausted:G.exhausted, noAudio:G.noAudio, ytOnly:G.ytOnly,
+    yt: (G.phase==='guess' && me) ? G.ytUrl : null };
 }
 function broadcast(){
   G.players.forEach(p=>{ if(p.connected && p.conn && p.conn.open){ try{ p.conn.send(stateFor(p)); }catch(e){} } });
@@ -600,6 +625,7 @@ function hostStart(){
   G.players = G.players.filter(p=>p.connected);
   if(G.players.length<2) return;
   unlockAudio();
+  G.ytOnly = !!$('ytOnly').checked;
   G.pool = shuffle(SONGS);
   G.players.forEach(p=>{ p.cards = [G.pool.pop()]; });
   G.order = G.players.map((_,i)=>i).sort((a,b)=>G.players[a].cards[0].y - G.players[b].cards[0].y);
@@ -613,26 +639,33 @@ async function hostDraw(){
   unlockAudio();
   G.busy = true; clearInterval(G.timer); stopAudio();
   G.phase = 'searching'; hostChanged();
-  let found = null, tries = 0;
+  let found = null, tries = 0, netFail = 0;
+  G.notice = '';
   while(!found && G.pool.length && tries<15){
     const song = G.pool.pop(); tries++;
     renderHost();
-    const url = await findPreview(song);
-    if(url) found = {song:song, url:url};
+    if(G.ytOnly){ found = {song:song, url:null}; break; }
+    const r = await findPreview(song);
+    if(r.url) found = {song:song, url:r.url};
+    else {
+      if(r.net){ netFail++; if(netFail>=3) found = {song:song, url:null}; }
+      await sleep(300);
+    }
   }
   G.busy = false;
   if(!found){
     if(!G.pool.length){ endByExhaustion(); return; }
-    G.phase = 'draw'; hostChanged(); return;
+    G.notice = 'noMatch'; G.phase = 'draw'; hostChanged(); return;
   }
   const tp = turnPlayer();
-  G.song = found.song; G.previewUrl = found.url; G.seq++;
+  G.song = found.song; G.previewUrl = found.url; G.noAudio = !found.url; G.seq++;
   G.ranges = buildRanges(tp.cards);
   G.phase = 'guess'; G.deadline = Date.now() + 120000;
   startHostTimer();
   const ytUrl = 'https://www.youtube.com/results?search_query=' + encodeURIComponent(G.song.t+' '+G.song.a);
+  G.ytUrl = ytUrl;
   makeQR('songQR', ytUrl, 180); $('ytLink').href = ytUrl;
-  playUrl(G.previewUrl);
+  if(G.previewUrl) playUrl(G.previewUrl);
   hostChanged();
 }
 function startHostTimer(){
@@ -692,7 +725,7 @@ function renderHost(){
   $('teamGrid').innerHTML = G.players.map((p,i)=>
     '<div class="team-box'+(p===tp?' active':'')+'"><h3>'+esc(p.name)+' ('+p.cards.length+'/9)'+(p.connected?'':' '+t('disc'))+'</h3>'+cardsHTML(p.cards)+'</div>').join('');
   const ph = G.phase;
-  $('hostStatus').textContent = ph==='draw' ? t('hostWaitDraw',{n:tp.name}) : ph==='searching' ? t('searching') : ph==='guess' ? t('listenBoard',{n:tp.name}) : '';
+  $('hostStatus').textContent = ph==='draw' ? (G.notice ? t(G.notice)+' ' : '') + t('hostWaitDraw',{n:tp.name}) : ph==='searching' ? t('searching') : ph==='guess' ? (G.ytOnly ? t('ytModeStatus') : G.noAudio ? t('noAudio') : t('listenBoard',{n:tp.name})) : '';
   $('hostStatus').classList.toggle('hidden', ph==='reveal');
   $('songArea').classList.toggle('hidden', ph!=='guess');
   $('hostDrawBtn').classList.toggle('hidden', ph!=='draw');
@@ -802,7 +835,8 @@ function renderPlayer(){
   } else if(ph==='guess'){
     if(m.isMe){
       h = '<div class="timer" id="pTimer">'+fmtSecs(P.deadline-Date.now())+'</div>'
-        + '<button class="secondary audioBtn" onclick="toggleAudio()"></button>';
+        + (m.noAudio ? (m.ytOnly ? '' : '<p class="small err">'+t('noAudioPhone')+'</p>') : '<button class="secondary audioBtn" onclick="toggleAudio()"></button>')
+        + (m.yt ? '<div><a class="yt-link" href="'+esc(m.yt)+'" target="_blank" rel="noopener"><button class="good">'+t('openYoutube')+'</button></a></div>' : '');
       if(P.answered) h += '<p class="status">'+t('answerSent')+'</p>';
       else h += '<p>'+t('guessPrompt')+'</p>'+m.ranges.map((r,i)=>'<button class="range" onclick="sendGuess('+i+')">'+esc(rangeLabel(r))+'</button>').join('');
     } else {
