@@ -40,7 +40,10 @@ const GAMES = [
     name:{ca:'Hipster', en:'Hipster'},
     desc:{ca:"Endevina en quin any es va publicar la cançó i construeix la teva línia del temps.",
           en:"Guess the year each song was released and build your timeline."},
-    meta:{ca:'2–6 jugadors · cada un amb el seu mòbil', en:'2–6 players · each on their own phone'} }
+    meta:{ca:'2–6 jugadors · cada un amb el seu mòbil', en:'2–6 players · each on their own phone'} },
+  { icon:'🏰', url:'https://puigbert1979.github.io/Disney_Quiz/',
+    name:{ca:'Qui és qui? Disney', en:'Who is who? Disney'},
+    desc:{ca:'El joc dels personatges Disney.', en:'The Disney characters game.'} }
 ];
 const TXT = {
   ca:{title:'🎮 Tria el teu joc', sub:'Toca un joc per començar', page:'Jocs'},
@@ -57,7 +60,7 @@ function render(){
   document.getElementById('title').textContent = TXT[LANG].title;
   document.getElementById('sub').textContent = TXT[LANG].sub;
   document.getElementById('games').innerHTML = GAMES.map(g=>
-    '<a class="game" href="'+esc(g.url)+'"><div class="icon">'+g.icon+'</div><h2>'+esc(g.name[LANG])+'</h2><p>'+esc(g.desc[LANG])+'</p><p class="meta">'+esc(g.meta[LANG])+'</p></a>').join('');
+    '<a class="game" href="'+esc(g.url)+'"><div class="icon">'+g.icon+'</div><h2>'+esc(g.name[LANG])+'</h2><p>'+esc(g.desc[LANG])+'</p>'+(g.meta?'<p class="meta">'+esc(g.meta[LANG])+'</p>':'')+'</a>').join('');
 }
 render();
 </script>
