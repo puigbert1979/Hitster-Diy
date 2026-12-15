@@ -48,6 +48,9 @@
   .center{text-align:center;}
   .small{font-size:.8rem;color:var(--muted);}
   .err{color:var(--danger);}
+  .catbox{margin:14px 0;text-align:left;display:inline-block;}
+  .catopt{display:block;font-size:1.15rem;margin:8px 0;cursor:pointer;}
+  .catopt input,#ytOnly{width:20px;height:20px;vertical-align:middle;margin-right:8px;}
   .hidden{display:none !important;}
   .yt-link{display:inline-block;margin-top:4px;color:var(--accent);text-decoration:none;font-weight:600;font-size:.95rem;}
   hr{border:none;border-top:1px solid #374151;margin:20px 0;}
@@ -82,6 +85,13 @@
   <p class="small" id="joinUrlText"></p>
   <p><span data-i18n="roomCode"></span><br><span id="roomCodeBig" class="roomcode"></span></p>
   <div id="lobbyPlayers" class="chips"></div>
+  <div class="catbox" id="catBox">
+    <p style="margin:0 0 4px"><strong data-i18n="catTitle"></strong></p>
+    <label class="catopt"><input type="checkbox" value="p" checked onchange="renderLobby()"><span data-i18n="catPop"></span> <span class="small" id="cnt_p"></span></label>
+    <label class="catopt"><input type="checkbox" value="r" checked onchange="renderLobby()"><span data-i18n="catRock"></span> <span class="small" id="cnt_r"></span></label>
+    <label class="catopt"><input type="checkbox" value="a" checked onchange="renderLobby()"><span data-i18n="catAlt"></span> <span class="small" id="cnt_a"></span></label>
+    <label class="catopt"><input type="checkbox" value="s" checked onchange="renderLobby()"><span data-i18n="catScreen"></span> <span class="small" id="cnt_s"></span></label>
+  </div>
   <p><label><input type="checkbox" id="ytOnly"> <span data-i18n="ytOnly"></span></label></p>
   <button id="startBtn" class="good big" onclick="hostStart()" data-i18n="startBtn"></button>
   <p class="small err" id="lobbyHint"></p>
@@ -94,6 +104,7 @@
   <div class="center">
     <p class="status" id="hostStatus"></p>
     <div id="songArea" class="hidden">
+      <div><span class="badge" id="catBadge" style="font-size:1.15rem;color:var(--text)"></span></div>
       <div class="timer" id="timer">120</div>
       <button class="secondary audioBtn" onclick="toggleAudio()"></button>
       <div><div id="songQR" class="qrbox"></div></div>
@@ -114,6 +125,17 @@
   <button onclick="location.reload()" data-i18n="newGameBtn"></button>
 </div>
 
+<!-- AUDITORIA D'ÀUDIO (hitster-tv.html?check=1) -->
+<div class="panel center hidden" id="auditScreen">
+  <h2 style="color:var(--accent)">Comprovació d'àudio</h2>
+  <p class="small">Mira, cançó per cançó, si trobem previsualització d'àudio. Triga uns 10-15 minuts: deixa la pantalla encesa i no tanquis la pàgina.</p>
+  <button class="good" id="auditStart" onclick="auditRun()">Comença</button>
+  <button class="secondary" onclick="AU.run=false">Atura</button>
+  <p id="auditProg" class="status"></p>
+  <textarea id="auditOut" rows="14" style="width:100%;background:#0f172a;color:var(--text);border:none;border-radius:10px;padding:10px;font-size:.85rem;" readonly></textarea>
+  <button onclick="auditCopy()">Copia l'informe</button>
+</div>
+
 <!-- PLAYER: JOIN -->
 <div class="panel center hidden" id="joinScreen">
   <p data-i18n="yourName"></p>
@@ -132,233 +154,627 @@
 
 <script>
 const SONGS = [
-{t:"Hey Jude",a:"The Beatles",y:1968},
-{t:"(I Can't Get No) Satisfaction",a:"The Rolling Stones",y:1965},
-{t:"Like a Rolling Stone",a:"Bob Dylan",y:1965},
-{t:"Good Vibrations",a:"The Beach Boys",y:1966},
-{t:"Respect",a:"Aretha Franklin",y:1967},
-{t:"Purple Haze",a:"Jimi Hendrix",y:1967},
-{t:"What a Wonderful World",a:"Louis Armstrong",y:1967},
-{t:"The Sound of Silence",a:"Simon & Garfunkel",y:1965},
-{t:"I Heard It Through the Grapevine",a:"Marvin Gaye",y:1968},
-{t:"(Sittin' On) The Dock of the Bay",a:"Otis Redding",y:1968},
-{t:"Light My Fire",a:"The Doors",y:1967},
-{t:"A Change Is Gonna Come",a:"Sam Cooke",y:1964},
-{t:"I Want to Hold Your Hand",a:"The Beatles",y:1963},
-{t:"My Girl",a:"The Temptations",y:1964},
-{t:"California Dreamin'",a:"The Mamas & The Papas",y:1965},
-{t:"These Boots Are Made for Walkin'",a:"Nancy Sinatra",y:1966},
-{t:"You Really Got Me",a:"The Kinks",y:1964},
-{t:"Baby Love",a:"The Supremes",y:1964},
-{t:"Come Together",a:"The Beatles",y:1969},
-{t:"Paint It Black",a:"The Rolling Stones",y:1966},
-{t:"A Whiter Shade of Pale",a:"Procol Harum",y:1967},
-{t:"(You Make Me Feel Like) A Natural Woman",a:"Aretha Franklin",y:1967},
-{t:"My Generation",a:"The Who",y:1965},
-{t:"Brown Eyed Girl",a:"Van Morrison",y:1967},
-{t:"Born to Be Wild",a:"Steppenwolf",y:1968},
-{t:"Fortunate Son",a:"Creedence Clearwater Revival",y:1969},
-{t:"Everyday People",a:"Sly and the Family Stone",y:1968},
-{t:"Stop! In the Name of Love",a:"Diana Ross & The Supremes",y:1965},
-{t:"Bohemian Rhapsody",a:"Queen",y:1975},
-{t:"Stairway to Heaven",a:"Led Zeppelin",y:1971},
-{t:"Hotel California",a:"Eagles",y:1976},
-{t:"Dancing Queen",a:"ABBA",y:1976},
-{t:"Stayin' Alive",a:"Bee Gees",y:1977},
-{t:"Dreams",a:"Fleetwood Mac",y:1977},
-{t:"Heroes",a:"David Bowie",y:1977},
-{t:"Rocket Man",a:"Elton John",y:1972},
-{t:"Superstition",a:"Stevie Wonder",y:1972},
-{t:"I Want You Back",a:"The Jackson 5",y:1969},
-{t:"I Feel Love",a:"Donna Summer",y:1977},
-{t:"Ain't No Sunshine",a:"Bill Withers",y:1971},
-{t:"Imagine",a:"John Lennon",y:1971},
-{t:"Another Brick in the Wall",a:"Pink Floyd",y:1979},
-{t:"Le Freak",a:"Chic",y:1978},
-{t:"Let It Be",a:"The Beatles",y:1970},
-{t:"Bridge over Troubled Water",a:"Simon & Garfunkel",y:1970},
-{t:"Let's Stay Together",a:"Al Green",y:1971},
-{t:"It's Too Late",a:"Carole King",y:1971},
-{t:"Close to You",a:"The Carpenters",y:1970},
-{t:"Maggie May",a:"Rod Stewart",y:1971},
-{t:"Get It On",a:"T. Rex",y:1971},
-{t:"Long Train Runnin'",a:"The Doobie Brothers",y:1973},
-{t:"Bennie and the Jets",a:"Elton John",y:1973},
-{t:"No Woman, No Cry",a:"Bob Marley",y:1975},
-{t:"Waterloo",a:"ABBA",y:1974},
-{t:"That's the Way (I Like It)",a:"KC and the Sunshine Band",y:1975},
-{t:"More Than a Feeling",a:"Boston",y:1976},
-{t:"Fly Like an Eagle",a:"Steve Miller Band",y:1976},
-{t:"Take It Easy",a:"Eagles",y:1972},
-{t:"Car Wash",a:"Rose Royce",y:1976},
-{t:"Good Times",a:"Chic",y:1979},
-{t:"Heart of Glass",a:"Blondie",y:1979},
-{t:"Just What I Needed",a:"The Cars",y:1978},
-{t:"Y.M.C.A.",a:"Village People",y:1978},
-{t:"Billie Jean",a:"Michael Jackson",y:1983},
-{t:"Thriller",a:"Michael Jackson",y:1982},
-{t:"When Doves Cry",a:"Prince",y:1984},
-{t:"Like a Virgin",a:"Madonna",y:1984},
-{t:"Take On Me",a:"a-ha",y:1985},
-{t:"I Wanna Dance with Somebody",a:"Whitney Houston",y:1987},
-{t:"Another One Bites the Dust",a:"Queen",y:1980},
-{t:"Don't Stop Believin'",a:"Journey",y:1981},
-{t:"Girls Just Want to Have Fun",a:"Cyndi Lauper",y:1983},
-{t:"Sweet Child O' Mine",a:"Guns N' Roses",y:1987},
-{t:"With or Without You",a:"U2",y:1987},
-{t:"Everybody Wants to Rule the World",a:"Tears for Fears",y:1985},
-{t:"Livin' on a Prayer",a:"Bon Jovi",y:1986},
-{t:"Sweet Dreams (Are Made of This)",a:"Eurythmics",y:1983},
-{t:"Africa",a:"Toto",y:1982},
-{t:"Maniac",a:"Michael Sembello",y:1983},
-{t:"Kids in America",a:"Kim Wilde",y:1981},
-{t:"Wake Me Up Before You Go-Go",a:"Wham!",y:1984},
-{t:"Karma Chameleon",a:"Culture Club",y:1983},
-{t:"Hungry Like the Wolf",a:"Duran Duran",y:1982},
-{t:"Rosanna",a:"Toto",y:1982},
-{t:"Beat It",a:"Michael Jackson",y:1983},
-{t:"In the Air Tonight",a:"Phil Collins",y:1981},
-{t:"Every Breath You Take",a:"The Police",y:1983},
-{t:"Jump",a:"Van Halen",y:1984},
-{t:"How Will I Know",a:"Whitney Houston",y:1985},
-{t:"Careless Whisper",a:"Wham!",y:1984},
-{t:"Sledgehammer",a:"Peter Gabriel",y:1986},
-{t:"Greatest Love of All",a:"Whitney Houston",y:1986},
-{t:"Blue Monday",a:"New Order",y:1983},
-{t:"Don't You Want Me",a:"The Human League",y:1981},
-{t:"Need You Tonight",a:"INXS",y:1987},
-{t:"Just Can't Get Enough",a:"Depeche Mode",y:1981},
-{t:"Pour Some Sugar on Me",a:"Def Leppard",y:1987},
-{t:"Purple Rain",a:"Prince",y:1984},
-{t:"Once in a Lifetime",a:"Talking Heads",y:1980},
-{t:"Smells Like Teen Spirit",a:"Nirvana",y:1991},
-{t:"I Will Always Love You",a:"Whitney Houston",y:1992},
-{t:"Wonderwall",a:"Oasis",y:1995},
-{t:"Creep",a:"Radiohead",y:1992},
-{t:"No Scrubs",a:"TLC",y:1999},
-{t:"I Want It That Way",a:"Backstreet Boys",y:1999},
-{t:"...Baby One More Time",a:"Britney Spears",y:1998},
-{t:"My Heart Will Go On",a:"Céline Dion",y:1997},
-{t:"Wannabe",a:"Spice Girls",y:1996},
-{t:"Ironic",a:"Alanis Morissette",y:1995},
-{t:"Tears in Heaven",a:"Eric Clapton",y:1992},
-{t:"Basket Case",a:"Green Day",y:1994},
-{t:"Enter Sandman",a:"Metallica",y:1991},
-{t:"Losing My Religion",a:"R.E.M.",y:1991},
-{t:"Waterfalls",a:"TLC",y:1995},
-{t:"End of the Road",a:"Boyz II Men",y:1992},
-{t:"Hero",a:"Mariah Carey",y:1993},
-{t:"The Sign",a:"Ace of Base",y:1993},
-{t:"Un-Break My Heart",a:"Toni Braxton",y:1996},
-{t:"Don't Speak",a:"No Doubt",y:1996},
-{t:"Truly Madly Deeply",a:"Savage Garden",y:1997},
-{t:"Lovefool",a:"The Cardigans",y:1996},
-{t:"Kiss Me",a:"Sixpence None the Richer",y:1997},
-{t:"Barbie Girl",a:"Aqua",y:1997},
-{t:"Show Me Love",a:"Robyn",y:1997},
-{t:"All Star",a:"Smash Mouth",y:1999},
-{t:"Smooth",a:"Santana ft. Rob Thomas",y:1999},
-{t:"Genie in a Bottle",a:"Christina Aguilera",y:1999},
-{t:"Say My Name",a:"Destiny's Child",y:1999},
-{t:"I'm Every Woman",a:"Whitney Houston",y:1993},
-{t:"I'd Do Anything for Love",a:"Meat Loaf",y:1993},
-{t:"November Rain",a:"Guns N' Roses",y:1992},
-{t:"One",a:"U2",y:1991},
-{t:"Black or White",a:"Michael Jackson",y:1991},
-{t:"Two Princes",a:"Spin Doctors",y:1993},
-{t:"Crazy in Love",a:"Beyoncé",y:2003},
-{t:"Hey Ya!",a:"Outkast",y:2003},
-{t:"Yellow",a:"Coldplay",y:2000},
-{t:"Umbrella",a:"Rihanna",y:2007},
-{t:"Rehab",a:"Amy Winehouse",y:2006},
-{t:"One More Time",a:"Daft Punk",y:2000},
-{t:"Crazy",a:"Gnarls Barkley",y:2006},
-{t:"I Gotta Feeling",a:"Black Eyed Peas",y:2009},
-{t:"Since U Been Gone",a:"Kelly Clarkson",y:2004},
-{t:"Boulevard of Broken Dreams",a:"Green Day",y:2004},
-{t:"Seven Nation Army",a:"The White Stripes",y:2003},
-{t:"Hips Don't Lie",a:"Shakira",y:2006},
-{t:"I Kissed a Girl",a:"Katy Perry",y:2008},
-{t:"I'm Like a Bird",a:"Nelly Furtado",y:2000},
-{t:"Bootylicious",a:"Destiny's Child",y:2001},
-{t:"Fallin'",a:"Alicia Keys",y:2001},
-{t:"In the End",a:"Linkin Park",y:2001},
-{t:"Mr. Brightside",a:"The Killers",y:2003},
-{t:"Take Me Out",a:"Franz Ferdinand",y:2004},
-{t:"Chasing Cars",a:"Snow Patrol",y:2006},
-{t:"Big Girls Don't Cry",a:"Fergie",y:2007},
-{t:"Bleeding Love",a:"Leona Lewis",y:2007},
-{t:"No One",a:"Alicia Keys",y:2007},
-{t:"SexyBack",a:"Justin Timberlake",y:2006},
-{t:"I Write Sins Not Tragedies",a:"Panic! at the Disco",y:2005},
-{t:"Welcome to the Black Parade",a:"My Chemical Romance",y:2006},
-{t:"Single Ladies",a:"Beyoncé",y:2008},
-{t:"Poker Face",a:"Lady Gaga",y:2008},
-{t:"Live Your Life",a:"T.I. ft. Rihanna",y:2008},
-{t:"Low",a:"Flo Rida ft. T-Pain",y:2007},
-{t:"How to Save a Life",a:"The Fray",y:2005},
-{t:"Viva la Vida",a:"Coldplay",y:2008},
-{t:"Stronger",a:"Kanye West",y:2007},
-{t:"Rolling in the Deep",a:"Adele",y:2011},
-{t:"Somebody That I Used to Know",a:"Gotye",y:2011},
-{t:"Get Lucky",a:"Daft Punk",y:2013},
-{t:"Happy",a:"Pharrell Williams",y:2013},
-{t:"Uptown Funk",a:"Mark Ronson ft. Bruno Mars",y:2014},
-{t:"Shape of You",a:"Ed Sheeran",y:2017},
-{t:"Royals",a:"Lorde",y:2013},
-{t:"Chandelier",a:"Sia",y:2014},
-{t:"Radioactive",a:"Imagine Dragons",y:2012},
-{t:"Wake Me Up",a:"Avicii",y:2013},
-{t:"Bad Guy",a:"Billie Eilish",y:2019},
-{t:"New Rules",a:"Dua Lipa",y:2017},
-{t:"Sunflower",a:"Post Malone & Swae Lee",y:2019},
-{t:"Bad Romance",a:"Lady Gaga",y:2009},
-{t:"Firework",a:"Katy Perry",y:2010},
-{t:"Tik Tok",a:"Kesha",y:2010},
-{t:"Call Me Maybe",a:"Carly Rae Jepsen",y:2012},
-{t:"Blurred Lines",a:"Robin Thicke",y:2013},
-{t:"All About That Bass",a:"Meghan Trainor",y:2014},
-{t:"Shake It Off",a:"Taylor Swift",y:2014},
-{t:"24K Magic",a:"Bruno Mars",y:2016},
-{t:"Sorry",a:"Justin Bieber",y:2015},
-{t:"Work",a:"Rihanna",y:2016},
-{t:"Stressed Out",a:"Twenty One Pilots",y:2015},
-{t:"Clarity",a:"Zedd ft. Foxes",y:2012},
-{t:"Counting Stars",a:"OneRepublic",y:2013},
-{t:"We Found Love",a:"Rihanna ft. Calvin Harris",y:2011},
-{t:"Sugar",a:"Maroon 5",y:2015},
-{t:"7 Years",a:"Lukas Graham",y:2015},
-{t:"Havana",a:"Camila Cabello",y:2017},
-{t:"Circles",a:"Post Malone",y:2019},
-{t:"Location",a:"Khalid",y:2016},
-{t:"Bad Liar",a:"Selena Gomez",y:2017},
-{t:"Rockabye",a:"Clean Bandit ft. Sean Paul & Anne-Marie",y:2016},
-{t:"Blinding Lights",a:"The Weeknd",y:2019},
-{t:"Drivers License",a:"Olivia Rodrigo",y:2021},
-{t:"As It Was",a:"Harry Styles",y:2022},
-{t:"Levitating",a:"Dua Lipa",y:2020},
-{t:"Flowers",a:"Miley Cyrus",y:2023},
-{t:"Say So",a:"Doja Cat",y:2020},
-{t:"Heat Waves",a:"Glass Animals",y:2020},
-{t:"Anti-Hero",a:"Taylor Swift",y:2022},
-{t:"Espresso",a:"Sabrina Carpenter",y:2024},
-{t:"Vampire",a:"Olivia Rodrigo",y:2023},
-{t:"Dynamite",a:"BTS",y:2020},
-{t:"Old Town Road",a:"Lil Nas X",y:2019},
-{t:"Savage",a:"Megan Thee Stallion",y:2020},
-{t:"Peaches",a:"Justin Bieber",y:2021},
-{t:"Bad Habits",a:"Ed Sheeran",y:2021},
-{t:"Easy on Me",a:"Adele",y:2021},
-{t:"About Damn Time",a:"Lizzo",y:2022},
-{t:"Calm Down",a:"Rema & Selena Gomez",y:2022},
-{t:"Snooze",a:"SZA",y:2022},
-{t:"Ella Baila Sola",a:"Peso Pluma & Eslabon Armado",y:2023},
-{t:"TQG",a:"Karol G & Shakira",y:2023},
-{t:"Greedy",a:"Tate McRae",y:2023},
-{t:"Good Luck, Babe!",a:"Chappell Roan",y:2024},
-{t:"Please Please Please",a:"Sabrina Carpenter",y:2024},
-{t:"Birds of a Feather",a:"Billie Eilish",y:2024},
-{t:"Not Like Us",a:"Kendrick Lamar",y:2024},
+{t:"Hey Jude",a:"The Beatles",y:1968,c:"pr"},
+{t:"(I Can't Get No) Satisfaction",a:"The Rolling Stones",y:1965,c:"r"},
+{t:"Like a Rolling Stone",a:"Bob Dylan",y:1965,c:"r"},
+{t:"Good Vibrations",a:"The Beach Boys",y:1966,c:"p"},
+{t:"Respect",a:"Aretha Franklin",y:1967,c:"p"},
+{t:"Purple Haze",a:"Jimi Hendrix",y:1967,c:"r"},
+{t:"What a Wonderful World",a:"Louis Armstrong",y:1967,c:"p"},
+{t:"The Sound of Silence",a:"Simon & Garfunkel",y:1965,c:"rs",m:"The Graduate"},
+{t:"I Heard It Through the Grapevine",a:"Marvin Gaye",y:1968,c:"p"},
+{t:"(Sittin' On) The Dock of the Bay",a:"Otis Redding",y:1968,c:"p"},
+{t:"Light My Fire",a:"The Doors",y:1967,c:"r"},
+{t:"A Change Is Gonna Come",a:"Sam Cooke",y:1964,c:"p"},
+{t:"I Want to Hold Your Hand",a:"The Beatles",y:1963,c:"pr"},
+{t:"My Girl",a:"The Temptations",y:1964,c:"p"},
+{t:"California Dreamin'",a:"The Mamas & The Papas",y:1965,c:"p"},
+{t:"These Boots Are Made for Walkin'",a:"Nancy Sinatra",y:1966,c:"p"},
+{t:"You Really Got Me",a:"The Kinks",y:1964,c:"r"},
+{t:"Baby Love",a:"The Supremes",y:1964,c:"p"},
+{t:"Come Together",a:"The Beatles",y:1969,c:"r"},
+{t:"Paint It Black",a:"The Rolling Stones",y:1966,c:"r"},
+{t:"A Whiter Shade of Pale",a:"Procol Harum",y:1967,c:"r"},
+{t:"(You Make Me Feel Like) A Natural Woman",a:"Aretha Franklin",y:1967,c:"p"},
+{t:"My Generation",a:"The Who",y:1965,c:"r"},
+{t:"Brown Eyed Girl",a:"Van Morrison",y:1967,c:"pr"},
+{t:"Born to Be Wild",a:"Steppenwolf",y:1968,c:"rs",m:"Easy Rider"},
+{t:"Fortunate Son",a:"Creedence Clearwater Revival",y:1969,c:"rs",m:"Forrest Gump"},
+{t:"Everyday People",a:"Sly and the Family Stone",y:1968,c:"p"},
+{t:"Stop! In the Name of Love",a:"Diana Ross & The Supremes",y:1965,c:"p"},
+{t:"Bohemian Rhapsody",a:"Queen",y:1975,c:"rs",m:"Wayne's World"},
+{t:"Stairway to Heaven",a:"Led Zeppelin",y:1971,c:"r"},
+{t:"Hotel California",a:"Eagles",y:1976,c:"r"},
+{t:"Dancing Queen",a:"ABBA",y:1976,c:"p"},
+{t:"Stayin' Alive",a:"Bee Gees",y:1977,c:"ps",m:"Saturday Night Fever"},
+{t:"Dreams",a:"Fleetwood Mac",y:1977,c:"pr"},
+{t:"Heroes",a:"David Bowie",y:1977,c:"ra"},
+{t:"Rocket Man",a:"Elton John",y:1972,c:"p"},
+{t:"Superstition",a:"Stevie Wonder",y:1972,c:"p"},
+{t:"I Want You Back",a:"The Jackson 5",y:1969,c:"p"},
+{t:"I Feel Love",a:"Donna Summer",y:1977,c:"p"},
+{t:"Ain't No Sunshine",a:"Bill Withers",y:1971,c:"p"},
+{t:"Imagine",a:"John Lennon",y:1971,c:"p"},
+{t:"Another Brick in the Wall",a:"Pink Floyd",y:1979,c:"r"},
+{t:"Le Freak",a:"Chic",y:1978,c:"p"},
+{t:"Let It Be",a:"The Beatles",y:1970,c:"pr"},
+{t:"Bridge over Troubled Water",a:"Simon & Garfunkel",y:1970,c:"p"},
+{t:"Let's Stay Together",a:"Al Green",y:1971,c:"p"},
+{t:"It's Too Late",a:"Carole King",y:1971,c:"p"},
+{t:"Close to You",a:"The Carpenters",y:1970,c:"p"},
+{t:"Maggie May",a:"Rod Stewart",y:1971,c:"r"},
+{t:"Get It On",a:"T. Rex",y:1971,c:"r"},
+{t:"Long Train Runnin'",a:"The Doobie Brothers",y:1973,c:"r"},
+{t:"Bennie and the Jets",a:"Elton John",y:1973,c:"p"},
+{t:"No Woman, No Cry",a:"Bob Marley",y:1975,c:"p"},
+{t:"Waterloo",a:"ABBA",y:1974,c:"p"},
+{t:"That's the Way (I Like It)",a:"KC and the Sunshine Band",y:1975,c:"p"},
+{t:"More Than a Feeling",a:"Boston",y:1976,c:"r"},
+{t:"Fly Like an Eagle",a:"Steve Miller Band",y:1976,c:"r"},
+{t:"Take It Easy",a:"Eagles",y:1972,c:"r"},
+{t:"Car Wash",a:"Rose Royce",y:1976,c:"ps",m:"Car Wash"},
+{t:"Good Times",a:"Chic",y:1979,c:"p"},
+{t:"Heart of Glass",a:"Blondie",y:1979,c:"pa"},
+{t:"Just What I Needed",a:"The Cars",y:1978,c:"ra"},
+{t:"Y.M.C.A.",a:"Village People",y:1978,c:"p"},
+{t:"Billie Jean",a:"Michael Jackson",y:1983,c:"p"},
+{t:"Thriller",a:"Michael Jackson",y:1982,c:"p"},
+{t:"When Doves Cry",a:"Prince",y:1984,c:"p"},
+{t:"Like a Virgin",a:"Madonna",y:1984,c:"p"},
+{t:"Take On Me",a:"a-ha",y:1985,c:"pa"},
+{t:"I Wanna Dance with Somebody",a:"Whitney Houston",y:1987,c:"p"},
+{t:"Another One Bites the Dust",a:"Queen",y:1980,c:"r"},
+{t:"Don't Stop Believin'",a:"Journey",y:1981,c:"rs",m:"The Sopranos",v:1},
+{t:"Girls Just Want to Have Fun",a:"Cyndi Lauper",y:1983,c:"p"},
+{t:"Sweet Child O' Mine",a:"Guns N' Roses",y:1987,c:"r"},
+{t:"With or Without You",a:"U2",y:1987,c:"ra"},
+{t:"Everybody Wants to Rule the World",a:"Tears for Fears",y:1985,c:"pa"},
+{t:"Livin' on a Prayer",a:"Bon Jovi",y:1986,c:"r"},
+{t:"Sweet Dreams (Are Made of This)",a:"Eurythmics",y:1983,c:"pa"},
+{t:"Africa",a:"Toto",y:1982,c:"p"},
+{t:"Maniac",a:"Michael Sembello",y:1983,c:"ps",m:"Flashdance"},
+{t:"Kids in America",a:"Kim Wilde",y:1981,c:"pa"},
+{t:"Wake Me Up Before You Go-Go",a:"Wham!",y:1984,c:"p"},
+{t:"Karma Chameleon",a:"Culture Club",y:1983,c:"p"},
+{t:"Hungry Like the Wolf",a:"Duran Duran",y:1982,c:"pa"},
+{t:"Rosanna",a:"Toto",y:1982,c:"r"},
+{t:"Beat It",a:"Michael Jackson",y:1983,c:"pr"},
+{t:"In the Air Tonight",a:"Phil Collins",y:1981,c:"rs",m:"Miami Vice",v:1},
+{t:"Every Breath You Take",a:"The Police",y:1983,c:"pr"},
+{t:"Jump",a:"Van Halen",y:1984,c:"r"},
+{t:"How Will I Know",a:"Whitney Houston",y:1985,c:"p"},
+{t:"Careless Whisper",a:"Wham!",y:1984,c:"p"},
+{t:"Sledgehammer",a:"Peter Gabriel",y:1986,c:"pa"},
+{t:"Greatest Love of All",a:"Whitney Houston",y:1986,c:"p"},
+{t:"Blue Monday",a:"New Order",y:1983,c:"a"},
+{t:"Don't You Want Me",a:"The Human League",y:1981,c:"pa"},
+{t:"Need You Tonight",a:"INXS",y:1987,c:"ra"},
+{t:"Just Can't Get Enough",a:"Depeche Mode",y:1981,c:"a"},
+{t:"Pour Some Sugar on Me",a:"Def Leppard",y:1987,c:"r"},
+{t:"Purple Rain",a:"Prince",y:1984,c:"prs",m:"Purple Rain"},
+{t:"Once in a Lifetime",a:"Talking Heads",y:1980,c:"a"},
+{t:"Smells Like Teen Spirit",a:"Nirvana",y:1991,c:"ra"},
+{t:"I Will Always Love You",a:"Whitney Houston",y:1992,c:"ps",m:"The Bodyguard"},
+{t:"Wonderwall",a:"Oasis",y:1995,c:"ra"},
+{t:"Creep",a:"Radiohead",y:1992,c:"a"},
+{t:"No Scrubs",a:"TLC",y:1999,c:"p"},
+{t:"I Want It That Way",a:"Backstreet Boys",y:1999,c:"p"},
+{t:"...Baby One More Time",a:"Britney Spears",y:1998,c:"p"},
+{t:"My Heart Will Go On",a:"Céline Dion",y:1997,c:"ps",m:"Titanic"},
+{t:"Wannabe",a:"Spice Girls",y:1996,c:"p"},
+{t:"Ironic",a:"Alanis Morissette",y:1995,c:"ra"},
+{t:"Tears in Heaven",a:"Eric Clapton",y:1992,c:"r"},
+{t:"Basket Case",a:"Green Day",y:1994,c:"ra"},
+{t:"Enter Sandman",a:"Metallica",y:1991,c:"r"},
+{t:"Losing My Religion",a:"R.E.M.",y:1991,c:"a"},
+{t:"Waterfalls",a:"TLC",y:1995,c:"p"},
+{t:"End of the Road",a:"Boyz II Men",y:1992,c:"ps",m:"Boomerang"},
+{t:"Hero",a:"Mariah Carey",y:1993,c:"p"},
+{t:"The Sign",a:"Ace of Base",y:1993,c:"p"},
+{t:"Un-Break My Heart",a:"Toni Braxton",y:1996,c:"p"},
+{t:"Don't Speak",a:"No Doubt",y:1996,c:"pa"},
+{t:"Truly Madly Deeply",a:"Savage Garden",y:1997,c:"p"},
+{t:"Lovefool",a:"The Cardigans",y:1996,c:"pas",m:"Romeo + Juliet"},
+{t:"Kiss Me",a:"Sixpence None the Richer",y:1997,c:"pas",m:"She's All That"},
+{t:"Barbie Girl",a:"Aqua",y:1997,c:"p"},
+{t:"Show Me Love",a:"Robyn",y:1997,c:"p"},
+{t:"All Star",a:"Smash Mouth",y:1999,c:"ps",m:"Shrek"},
+{t:"Smooth",a:"Santana ft. Rob Thomas",y:1999,c:"p"},
+{t:"Genie in a Bottle",a:"Christina Aguilera",y:1999,c:"p"},
+{t:"Say My Name",a:"Destiny's Child",y:1999,c:"p"},
+{t:"I'm Every Woman",a:"Whitney Houston",y:1993,c:"p"},
+{t:"I'd Do Anything for Love",a:"Meat Loaf",y:1993,c:"r"},
+{t:"November Rain",a:"Guns N' Roses",y:1992,c:"r"},
+{t:"One",a:"U2",y:1991,c:"ra"},
+{t:"Black or White",a:"Michael Jackson",y:1991,c:"p"},
+{t:"Two Princes",a:"Spin Doctors",y:1993,c:"a"},
+{t:"Crazy in Love",a:"Beyoncé",y:2003,c:"p"},
+{t:"Hey Ya!",a:"Outkast",y:2003,c:"pa"},
+{t:"Yellow",a:"Coldplay",y:2000,c:"ra"},
+{t:"Umbrella",a:"Rihanna",y:2007,c:"p"},
+{t:"Rehab",a:"Amy Winehouse",y:2006,c:"pa"},
+{t:"One More Time",a:"Daft Punk",y:2000,c:"pa"},
+{t:"Crazy",a:"Gnarls Barkley",y:2006,c:"pa"},
+{t:"I Gotta Feeling",a:"Black Eyed Peas",y:2009,c:"p"},
+{t:"Since U Been Gone",a:"Kelly Clarkson",y:2004,c:"pr"},
+{t:"Boulevard of Broken Dreams",a:"Green Day",y:2004,c:"ra"},
+{t:"Seven Nation Army",a:"The White Stripes",y:2003,c:"ra"},
+{t:"Hips Don't Lie",a:"Shakira",y:2006,c:"p"},
+{t:"I Kissed a Girl",a:"Katy Perry",y:2008,c:"p"},
+{t:"I'm Like a Bird",a:"Nelly Furtado",y:2000,c:"p"},
+{t:"Bootylicious",a:"Destiny's Child",y:2001,c:"p"},
+{t:"Fallin'",a:"Alicia Keys",y:2001,c:"p"},
+{t:"In the End",a:"Linkin Park",y:2001,c:"r"},
+{t:"Mr. Brightside",a:"The Killers",y:2003,c:"ra"},
+{t:"Take Me Out",a:"Franz Ferdinand",y:2004,c:"a"},
+{t:"Chasing Cars",a:"Snow Patrol",y:2006,c:"ras",m:"Grey's Anatomy",v:1},
+{t:"Big Girls Don't Cry",a:"Fergie",y:2007,c:"p"},
+{t:"Bleeding Love",a:"Leona Lewis",y:2007,c:"p"},
+{t:"No One",a:"Alicia Keys",y:2007,c:"p"},
+{t:"SexyBack",a:"Justin Timberlake",y:2006,c:"p"},
+{t:"I Write Sins Not Tragedies",a:"Panic! at the Disco",y:2005,c:"a"},
+{t:"Welcome to the Black Parade",a:"My Chemical Romance",y:2006,c:"ra"},
+{t:"Single Ladies",a:"Beyoncé",y:2008,c:"p"},
+{t:"Poker Face",a:"Lady Gaga",y:2008,c:"p"},
+{t:"Live Your Life",a:"T.I. ft. Rihanna",y:2008,c:"p"},
+{t:"Low",a:"Flo Rida ft. T-Pain",y:2007,c:"p"},
+{t:"How to Save a Life",a:"The Fray",y:2005,c:"as",m:"Grey's Anatomy",v:1},
+{t:"Viva la Vida",a:"Coldplay",y:2008,c:"ra"},
+{t:"Stronger",a:"Kanye West",y:2007,c:"p"},
+{t:"Rolling in the Deep",a:"Adele",y:2011,c:"p"},
+{t:"Somebody That I Used to Know",a:"Gotye",y:2011,c:"a"},
+{t:"Get Lucky",a:"Daft Punk",y:2013,c:"p"},
+{t:"Happy",a:"Pharrell Williams",y:2013,c:"ps",m:"Despicable Me 2"},
+{t:"Uptown Funk",a:"Mark Ronson ft. Bruno Mars",y:2014,c:"p"},
+{t:"Shape of You",a:"Ed Sheeran",y:2017,c:"p"},
+{t:"Royals",a:"Lorde",y:2013,c:"pa"},
+{t:"Chandelier",a:"Sia",y:2014,c:"p"},
+{t:"Radioactive",a:"Imagine Dragons",y:2012,c:"ra"},
+{t:"Wake Me Up",a:"Avicii",y:2013,c:"p"},
+{t:"Bad Guy",a:"Billie Eilish",y:2019,c:"pa"},
+{t:"New Rules",a:"Dua Lipa",y:2017,c:"p"},
+{t:"Sunflower",a:"Post Malone & Swae Lee",y:2019,c:"ps",m:"Spider-Man: Into the Spider-Verse"},
+{t:"Bad Romance",a:"Lady Gaga",y:2009,c:"p"},
+{t:"Firework",a:"Katy Perry",y:2010,c:"p"},
+{t:"Tik Tok",a:"Kesha",y:2010,c:"p"},
+{t:"Call Me Maybe",a:"Carly Rae Jepsen",y:2012,c:"p"},
+{t:"Blurred Lines",a:"Robin Thicke",y:2013,c:"p"},
+{t:"All About That Bass",a:"Meghan Trainor",y:2014,c:"p"},
+{t:"Shake It Off",a:"Taylor Swift",y:2014,c:"p"},
+{t:"24K Magic",a:"Bruno Mars",y:2016,c:"p"},
+{t:"Sorry",a:"Justin Bieber",y:2015,c:"p"},
+{t:"Work",a:"Rihanna",y:2016,c:"p"},
+{t:"Stressed Out",a:"Twenty One Pilots",y:2015,c:"pa"},
+{t:"Clarity",a:"Zedd ft. Foxes",y:2012,c:"p"},
+{t:"Counting Stars",a:"OneRepublic",y:2013,c:"pa"},
+{t:"We Found Love",a:"Rihanna ft. Calvin Harris",y:2011,c:"p"},
+{t:"Sugar",a:"Maroon 5",y:2015,c:"p"},
+{t:"7 Years",a:"Lukas Graham",y:2015,c:"p"},
+{t:"Havana",a:"Camila Cabello",y:2017,c:"p"},
+{t:"Circles",a:"Post Malone",y:2019,c:"p"},
+{t:"Location",a:"Khalid",y:2016,c:"p"},
+{t:"Bad Liar",a:"Selena Gomez",y:2017,c:"p"},
+{t:"Rockabye",a:"Clean Bandit ft. Sean Paul & Anne-Marie",y:2016,c:"p"},
+{t:"Blinding Lights",a:"The Weeknd",y:2019,c:"p"},
+{t:"Drivers License",a:"Olivia Rodrigo",y:2021,c:"p"},
+{t:"As It Was",a:"Harry Styles",y:2022,c:"pa"},
+{t:"Levitating",a:"Dua Lipa",y:2020,c:"p"},
+{t:"Flowers",a:"Miley Cyrus",y:2023,c:"p"},
+{t:"Say So",a:"Doja Cat",y:2020,c:"p"},
+{t:"Heat Waves",a:"Glass Animals",y:2020,c:"a"},
+{t:"Anti-Hero",a:"Taylor Swift",y:2022,c:"p"},
+{t:"Espresso",a:"Sabrina Carpenter",y:2024,c:"p"},
+{t:"Vampire",a:"Olivia Rodrigo",y:2023,c:"p"},
+{t:"Dynamite",a:"BTS",y:2020,c:"p"},
+{t:"Old Town Road",a:"Lil Nas X",y:2019,c:"p"},
+{t:"Savage",a:"Megan Thee Stallion",y:2020,c:"p"},
+{t:"Peaches",a:"Justin Bieber",y:2021,c:"p"},
+{t:"Bad Habits",a:"Ed Sheeran",y:2021,c:"p"},
+{t:"Easy on Me",a:"Adele",y:2021,c:"p"},
+{t:"About Damn Time",a:"Lizzo",y:2022,c:"p"},
+{t:"Calm Down",a:"Rema & Selena Gomez",y:2022,c:"p"},
+{t:"Snooze",a:"SZA",y:2022,c:"p"},
+{t:"Ella Baila Sola",a:"Peso Pluma & Eslabon Armado",y:2023,c:"p"},
+{t:"TQG",a:"Karol G & Shakira",y:2023,c:"p"},
+{t:"Greedy",a:"Tate McRae",y:2023,c:"p"},
+{t:"Good Luck, Babe!",a:"Chappell Roan",y:2024,c:"p"},
+{t:"Please Please Please",a:"Sabrina Carpenter",y:2024,c:"p"},
+{t:"Birds of a Feather",a:"Billie Eilish",y:2024,c:"pa"},
+{t:"Not Like Us",a:"Kendrick Lamar",y:2024,c:"p"},
+{t:"Smoke on the Water",a:"Deep Purple",y:1972,c:"r"},
+{t:"Highway to Hell",a:"AC/DC",y:1979,c:"r"},
+{t:"Back in Black",a:"AC/DC",y:1980,c:"r"},
+{t:"Paranoid",a:"Black Sabbath",y:1970,c:"r"},
+{t:"Iron Man",a:"Black Sabbath",y:1970,c:"r"},
+{t:"Whole Lotta Love",a:"Led Zeppelin",y:1969,c:"r"},
+{t:"Kashmir",a:"Led Zeppelin",y:1975,c:"r"},
+{t:"Sweet Home Alabama",a:"Lynyrd Skynyrd",y:1974,c:"r"},
+{t:"Free Bird",a:"Lynyrd Skynyrd",y:1973,c:"r"},
+{t:"Born to Run",a:"Bruce Springsteen",y:1975,c:"r"},
+{t:"Born in the U.S.A.",a:"Bruce Springsteen",y:1984,c:"r"},
+{t:"Dream On",a:"Aerosmith",y:1973,c:"r"},
+{t:"Walk This Way",a:"Aerosmith",y:1975,c:"r"},
+{t:"We Will Rock You",a:"Queen",y:1977,c:"r"},
+{t:"Don't Stop Me Now",a:"Queen",y:1979,c:"r"},
+{t:"Under Pressure",a:"Queen & David Bowie",y:1981,c:"r"},
+{t:"Layla",a:"Derek and the Dominos",y:1970,c:"r"},
+{t:"Sultans of Swing",a:"Dire Straits",y:1978,c:"r"},
+{t:"Money for Nothing",a:"Dire Straits",y:1985,c:"r"},
+{t:"Eye of the Tiger",a:"Survivor",y:1982,c:"rs",m:"Rocky III"},
+{t:"The Final Countdown",a:"Europe",y:1986,c:"r"},
+{t:"Wind of Change",a:"Scorpions",y:1990,c:"r"},
+{t:"Rock You Like a Hurricane",a:"Scorpions",y:1984,c:"r"},
+{t:"Welcome to the Jungle",a:"Guns N' Roses",y:1987,c:"r"},
+{t:"Paradise City",a:"Guns N' Roses",y:1987,c:"r"},
+{t:"Nothing Else Matters",a:"Metallica",y:1991,c:"r"},
+{t:"Master of Puppets",a:"Metallica",y:1986,c:"rs",m:"Stranger Things",v:1},
+{t:"I Love Rock 'n' Roll",a:"Joan Jett & the Blackhearts",y:1981,c:"r"},
+{t:"Jessie's Girl",a:"Rick Springfield",y:1981,c:"r"},
+{t:"Alive",a:"Pearl Jam",y:1991,c:"ra"},
+{t:"Come as You Are",a:"Nirvana",y:1991,c:"ra"},
+{t:"Under the Bridge",a:"Red Hot Chili Peppers",y:1992,c:"ra"},
+{t:"Californication",a:"Red Hot Chili Peppers",y:1999,c:"ra"},
+{t:"Zombie",a:"The Cranberries",y:1993,c:"ra"},
+{t:"Everlong",a:"Foo Fighters",y:1997,c:"ra"},
+{t:"Learn to Fly",a:"Foo Fighters",y:1999,c:"ra"},
+{t:"Numb",a:"Linkin Park",y:2003,c:"r"},
+{t:"Hysteria",a:"Muse",y:2003,c:"ra"},
+{t:"American Idiot",a:"Green Day",y:2004,c:"ra"},
+{t:"Sex on Fire",a:"Kings of Leon",y:2008,c:"ra"},
+{t:"Use Somebody",a:"Kings of Leon",y:2008,c:"ra"},
+{t:"Mr. Blue Sky",a:"Electric Light Orchestra",y:1977,c:"rs",m:"Guardians of the Galaxy Vol. 2"},
+{t:"Bad to the Bone",a:"George Thorogood & The Destroyers",y:1982,c:"rs",m:"Terminator 2: Judgment Day"},
+{t:"Where Is My Mind?",a:"Pixies",y:1988,c:"as",m:"Fight Club"},
+{t:"Just Like Heaven",a:"The Cure",y:1987,c:"a"},
+{t:"Boys Don't Cry",a:"The Cure",y:1979,c:"a"},
+{t:"Love Will Tear Us Apart",a:"Joy Division",y:1980,c:"a"},
+{t:"Personal Jesus",a:"Depeche Mode",y:1989,c:"a"},
+{t:"Enjoy the Silence",a:"Depeche Mode",y:1990,c:"a"},
+{t:"This Charming Man",a:"The Smiths",y:1983,c:"a"},
+{t:"There Is a Light That Never Goes Out",a:"The Smiths",y:1986,c:"a"},
+{t:"Bizarre Love Triangle",a:"New Order",y:1986,c:"a"},
+{t:"Tainted Love",a:"Soft Cell",y:1981,c:"pa"},
+{t:"Loser",a:"Beck",y:1993,c:"a"},
+{t:"Song 2",a:"Blur",y:1997,c:"a"},
+{t:"Common People",a:"Pulp",y:1995,c:"a"},
+{t:"Don't Look Back in Anger",a:"Oasis",y:1995,c:"ra"},
+{t:"Bitter Sweet Symphony",a:"The Verve",y:1997,c:"a"},
+{t:"Karma Police",a:"Radiohead",y:1997,c:"a"},
+{t:"No Surprises",a:"Radiohead",y:1997,c:"a"},
+{t:"Do I Wanna Know?",a:"Arctic Monkeys",y:2013,c:"a"},
+{t:"I Bet You Look Good on the Dancefloor",a:"Arctic Monkeys",y:2005,c:"a"},
+{t:"Float On",a:"Modest Mouse",y:2004,c:"a"},
+{t:"Electric Feel",a:"MGMT",y:2007,c:"a"},
+{t:"Kids",a:"MGMT",y:2007,c:"a"},
+{t:"Time to Pretend",a:"MGMT",y:2008,c:"a"},
+{t:"Take Me to Church",a:"Hozier",y:2013,c:"a"},
+{t:"Ho Hey",a:"The Lumineers",y:2012,c:"a"},
+{t:"Little Talks",a:"Of Monsters and Men",y:2011,c:"a"},
+{t:"Pumped Up Kicks",a:"Foster the People",y:2010,c:"a"},
+{t:"Reptilia",a:"The Strokes",y:2003,c:"a"},
+{t:"Last Nite",a:"The Strokes",y:2001,c:"a"},
+{t:"Dog Days Are Over",a:"Florence + The Machine",y:2008,c:"a"},
+{t:"Skinny Love",a:"Bon Iver",y:2007,c:"a"},
+{t:"Such Great Heights",a:"The Postal Service",y:2003,c:"a"},
+{t:"Wake Up",a:"Arcade Fire",y:2004,c:"a"},
+{t:"Do You Realize??",a:"The Flaming Lips",y:2002,c:"a"},
+{t:"Feel Good Inc.",a:"Gorillaz",y:2005,c:"a"},
+{t:"Mad World",a:"Gary Jules",y:2001,c:"as",m:"Donnie Darko"},
+{t:"Running Up That Hill",a:"Kate Bush",y:1985,c:"as",m:"Stranger Things",v:1},
+{t:"Don't You (Forget About Me)",a:"Simple Minds",y:1985,c:"as",m:"The Breakfast Club"},
+{t:"Danger Zone",a:"Kenny Loggins",y:1986,c:"rs",m:"Top Gun"},
+{t:"Take My Breath Away",a:"Berlin",y:1986,c:"ps",m:"Top Gun"},
+{t:"Footloose",a:"Kenny Loggins",y:1984,c:"ps",m:"Footloose"},
+{t:"Ghostbusters",a:"Ray Parker Jr.",y:1984,c:"ps",m:"Ghostbusters"},
+{t:"The Power of Love",a:"Huey Lewis and the News",y:1985,c:"rs",m:"Back to the Future"},
+{t:"Flashdance... What a Feeling",a:"Irene Cara",y:1983,c:"ps",m:"Flashdance"},
+{t:"(I've Had) The Time of My Life",a:"Bill Medley & Jennifer Warnes",y:1987,c:"ps",m:"Dirty Dancing"},
+{t:"Unchained Melody",a:"The Righteous Brothers",y:1965,c:"ps",m:"Ghost"},
+{t:"Everything I Do (I Do It for You)",a:"Bryan Adams",y:1991,c:"ps",m:"Robin Hood: Prince of Thieves"},
+{t:"I Don't Want to Miss a Thing",a:"Aerosmith",y:1998,c:"rs",m:"Armageddon"},
+{t:"Lose Yourself",a:"Eminem",y:2002,c:"ps",m:"8 Mile"},
+{t:"Gangsta's Paradise",a:"Coolio",y:1995,c:"ps",m:"Dangerous Minds"},
+{t:"Kiss from a Rose",a:"Seal",y:1994,c:"ps",m:"Batman Forever"},
+{t:"Men in Black",a:"Will Smith",y:1997,c:"ps",m:"Men in Black"},
+{t:"Mrs. Robinson",a:"Simon & Garfunkel",y:1968,c:"rs",m:"The Graduate"},
+{t:"Stuck in the Middle with You",a:"Stealers Wheel",y:1972,c:"rs",m:"Reservoir Dogs"},
+{t:"Live and Let Die",a:"Wings",y:1973,c:"rs",m:"Live and Let Die (James Bond)"},
+{t:"Goldfinger",a:"Shirley Bassey",y:1964,c:"ps",m:"Goldfinger (James Bond)"},
+{t:"Nobody Does It Better",a:"Carly Simon",y:1977,c:"ps",m:"The Spy Who Loved Me (James Bond)"},
+{t:"A View to a Kill",a:"Duran Duran",y:1985,c:"ps",m:"A View to a Kill (James Bond)"},
+{t:"Skyfall",a:"Adele",y:2012,c:"ps",m:"Skyfall (James Bond)"},
+{t:"No Time to Die",a:"Billie Eilish",y:2020,c:"ps",m:"No Time to Die (James Bond)"},
+{t:"Writing's on the Wall",a:"Sam Smith",y:2015,c:"ps",m:"Spectre (James Bond)"},
+{t:"Let It Go",a:"Idina Menzel",y:2013,c:"ps",m:"Frozen"},
+{t:"A Whole New World",a:"Peabo Bryson & Regina Belle",y:1992,c:"ps",m:"Aladdin"},
+{t:"Beauty and the Beast",a:"Celine Dion & Peabo Bryson",y:1991,c:"ps",m:"Beauty and the Beast"},
+{t:"Circle of Life",a:"Elton John",y:1994,c:"ps",m:"The Lion King"},
+{t:"Can You Feel the Love Tonight",a:"Elton John",y:1994,c:"ps",m:"The Lion King"},
+{t:"You've Got a Friend in Me",a:"Randy Newman",y:1995,c:"ps",m:"Toy Story"},
+{t:"How Far I'll Go",a:"Auli'i Cravalho",y:2016,c:"s",m:"Moana"},
+{t:"We Don't Talk About Bruno",a:"Encanto - Cast",y:2021,c:"s",m:"Encanto"},
+{t:"What Was I Made For?",a:"Billie Eilish",y:2023,c:"ps",m:"Barbie"},
+{t:"Dance the Night",a:"Dua Lipa",y:2023,c:"ps",m:"Barbie"},
+{t:"Shallow",a:"Lady Gaga & Bradley Cooper",y:2018,c:"ps",m:"A Star Is Born"},
+{t:"I'll Be There for You",a:"The Rembrandts",y:1995,c:"ps",m:"Friends",v:1},
+{t:"Everybody's Talkin'",a:"Harry Nilsson",y:1969,c:"s",m:"Midnight Cowboy"},
+{t:"Raindrops Keep Fallin' on My Head",a:"B.J. Thomas",y:1969,c:"ps",m:"Butch Cassidy and the Sundance Kid"},
+{t:"Rainbow Connection",a:"Kermit the Frog",y:1979,c:"s",m:"The Muppet Movie"},
+{t:"Oh, Pretty Woman",a:"Roy Orbison",y:1964,c:"rs",m:"Pretty Woman"},
+{t:"Where You Lead",a:"Carole King",y:1971,c:"ps",m:"Gilmore Girls",v:1},
+{t:"Sympathy for the Devil",a:"The Rolling Stones",y:1968,c:"r"},
+{t:"Gimme Shelter",a:"The Rolling Stones",y:1969,c:"r"},
+{t:"Start Me Up",a:"The Rolling Stones",y:1981,c:"r"},
+{t:"Angie",a:"The Rolling Stones",y:1973,c:"r"},
+{t:"Jumpin' Jack Flash",a:"The Rolling Stones",y:1968,c:"r"},
+{t:"All Along the Watchtower",a:"Jimi Hendrix",y:1968,c:"r"},
+{t:"Hey Joe",a:"Jimi Hendrix",y:1966,c:"r"},
+{t:"Riders on the Storm",a:"The Doors",y:1971,c:"r"},
+{t:"Break On Through (To the Other Side)",a:"The Doors",y:1967,c:"r"},
+{t:"Black Dog",a:"Led Zeppelin",y:1971,c:"r"},
+{t:"Immigrant Song",a:"Led Zeppelin",y:1970,c:"r"},
+{t:"Rock and Roll",a:"Led Zeppelin",y:1971,c:"r"},
+{t:"Comfortably Numb",a:"Pink Floyd",y:1979,c:"r"},
+{t:"Wish You Were Here",a:"Pink Floyd",y:1975,c:"r"},
+{t:"Money",a:"Pink Floyd",y:1973,c:"r"},
+{t:"Time",a:"Pink Floyd",y:1973,c:"r"},
+{t:"Roxanne",a:"The Police",y:1978,c:"pr"},
+{t:"Message in a Bottle",a:"The Police",y:1979,c:"pr"},
+{t:"You Shook Me All Night Long",a:"AC/DC",y:1980,c:"r"},
+{t:"Thunderstruck",a:"AC/DC",y:1990,c:"r"},
+{t:"Hells Bells",a:"AC/DC",y:1980,c:"r"},
+{t:"Crazy Train",a:"Ozzy Osbourne",y:1980,c:"r"},
+{t:"Ace of Spades",a:"Motörhead",y:1980,c:"r"},
+{t:"Breaking the Law",a:"Judas Priest",y:1980,c:"r"},
+{t:"Run to the Hills",a:"Iron Maiden",y:1982,c:"r"},
+{t:"The Number of the Beast",a:"Iron Maiden",y:1982,c:"r"},
+{t:"Here I Go Again",a:"Whitesnake",y:1987,c:"r"},
+{t:"Is This Love",a:"Whitesnake",y:1987,c:"r"},
+{t:"Home Sweet Home",a:"Mötley Crüe",y:1985,c:"r"},
+{t:"Kickstart My Heart",a:"Mötley Crüe",y:1989,c:"r"},
+{t:"I Was Made for Lovin' You",a:"KISS",y:1979,c:"r"},
+{t:"Rock and Roll All Nite",a:"KISS",y:1975,c:"r"},
+{t:"Detroit Rock City",a:"KISS",y:1976,c:"r"},
+{t:"Carry On Wayward Son",a:"Kansas",y:1976,c:"r"},
+{t:"Dust in the Wind",a:"Kansas",y:1977,c:"r"},
+{t:"(Don't Fear) The Reaper",a:"Blue Öyster Cult",y:1976,c:"r"},
+{t:"Hold the Line",a:"Toto",y:1978,c:"r"},
+{t:"Bad Company",a:"Bad Company",y:1974,c:"r"},
+{t:"Tom Sawyer",a:"Rush",y:1981,c:"r"},
+{t:"Cocaine",a:"Eric Clapton",y:1977,c:"r"},
+{t:"Wonderful Tonight",a:"Eric Clapton",y:1977,c:"r"},
+{t:"Gimme All Your Lovin'",a:"ZZ Top",y:1983,c:"r"},
+{t:"La Grange",a:"ZZ Top",y:1973,c:"r"},
+{t:"Sharp Dressed Man",a:"ZZ Top",y:1983,c:"r"},
+{t:"Takin' Care of Business",a:"Bachman-Turner Overdrive",y:1973,c:"r"},
+{t:"Magic Carpet Ride",a:"Steppenwolf",y:1968,c:"r"},
+{t:"American Woman",a:"The Guess Who",y:1970,c:"r"},
+{t:"Bad Moon Rising",a:"Creedence Clearwater Revival",y:1969,c:"r"},
+{t:"Proud Mary",a:"Creedence Clearwater Revival",y:1969,c:"r"},
+{t:"Have You Ever Seen the Rain?",a:"Creedence Clearwater Revival",y:1970,c:"r"},
+{t:"Chop Suey!",a:"System of a Down",y:2001,c:"r"},
+{t:"Toxicity",a:"System of a Down",y:2001,c:"r"},
+{t:"Bring Me to Life",a:"Evanescence",y:2003,c:"ras",m:"Daredevil"},
+{t:"The Pretender",a:"Foo Fighters",y:2007,c:"ra"},
+{t:"Best of You",a:"Foo Fighters",y:2005,c:"ra"},
+{t:"Are You Gonna Be My Girl",a:"Jet",y:2003,c:"ra"},
+{t:"Believer",a:"Imagine Dragons",y:2017,c:"pr"},
+{t:"Misery Business",a:"Paramore",y:2007,c:"ra"},
+{t:"Black Hole Sun",a:"Soundgarden",y:1994,c:"ra"},
+{t:"Even Flow",a:"Pearl Jam",y:1991,c:"ra"},
+{t:"Plush",a:"Stone Temple Pilots",y:1992,c:"ra"},
+{t:"Interstate Love Song",a:"Stone Temple Pilots",y:1994,c:"ra"},
+{t:"Linger",a:"The Cranberries",y:1993,c:"ra"},
+{t:"Today",a:"The Smashing Pumpkins",y:1993,c:"ra"},
+{t:"All the Small Things",a:"blink-182",y:1999,c:"ra"},
+{t:"What's My Age Again?",a:"blink-182",y:1999,c:"ra"},
+{t:"Sk8er Boi",a:"Avril Lavigne",y:2002,c:"pr"},
+{t:"Complicated",a:"Avril Lavigne",y:2002,c:"pr"},
+{t:"Dani California",a:"Red Hot Chili Peppers",y:2006,c:"ra"},
+{t:"Scar Tissue",a:"Red Hot Chili Peppers",y:1999,c:"ra"},
+{t:"Blister in the Sun",a:"Violent Femmes",y:1983,c:"a"},
+{t:"Girl, You'll Be a Woman Soon",a:"Urge Overkill",y:1992,c:"as",m:"Pulp Fiction"},
+{t:"Cherub Rock",a:"The Smashing Pumpkins",y:1993,c:"a"},
+{t:"Heart-Shaped Box",a:"Nirvana",y:1993,c:"a"},
+{t:"Lithium",a:"Nirvana",y:1991,c:"a"},
+{t:"Champagne Supernova",a:"Oasis",y:1995,c:"ra"},
+{t:"Live Forever",a:"Oasis",y:1994,c:"ra"},
+{t:"Girls & Boys",a:"Blur",y:1994,c:"a"},
+{t:"Fake Plastic Trees",a:"Radiohead",y:1995,c:"a"},
+{t:"High and Dry",a:"Radiohead",y:1995,c:"a"},
+{t:"Paranoid Android",a:"Radiohead",y:1997,c:"a"},
+{t:"Wicked Game",a:"Chris Isaak",y:1989,c:"as",m:"Wild at Heart"},
+{t:"Sunday Bloody Sunday",a:"U2",y:1983,c:"ra"},
+{t:"Where the Streets Have No Name",a:"U2",y:1987,c:"ra"},
+{t:"Pride (In the Name of Love)",a:"U2",y:1984,c:"ra"},
+{t:"Beautiful Day",a:"U2",y:2000,c:"ra"},
+{t:"I Still Haven't Found What I'm Looking For",a:"U2",y:1987,c:"ra"},
+{t:"Friday I'm in Love",a:"The Cure",y:1992,c:"a"},
+{t:"Lovesong",a:"The Cure",y:1989,c:"a"},
+{t:"Close to Me",a:"The Cure",y:1985,c:"a"},
+{t:"Psycho Killer",a:"Talking Heads",y:1977,c:"a"},
+{t:"Burning Down the House",a:"Talking Heads",y:1983,c:"a"},
+{t:"Road to Nowhere",a:"Talking Heads",y:1985,c:"a"},
+{t:"Space Oddity",a:"David Bowie",y:1969,c:"ra"},
+{t:"Starman",a:"David Bowie",y:1972,c:"ra"},
+{t:"Let's Dance",a:"David Bowie",y:1983,c:"pa"},
+{t:"Ashes to Ashes",a:"David Bowie",y:1980,c:"a"},
+{t:"Perfect Day",a:"Lou Reed",y:1972,c:"a"},
+{t:"Walk on the Wild Side",a:"Lou Reed",y:1972,c:"a"},
+{t:"London Calling",a:"The Clash",y:1979,c:"a"},
+{t:"Should I Stay or Should I Go",a:"The Clash",y:1982,c:"a"},
+{t:"Rock the Casbah",a:"The Clash",y:1982,c:"a"},
+{t:"Anarchy in the U.K.",a:"Sex Pistols",y:1976,c:"a"},
+{t:"God Save the Queen",a:"Sex Pistols",y:1977,c:"a"},
+{t:"Blitzkrieg Bop",a:"Ramones",y:1976,c:"a"},
+{t:"I Wanna Be Sedated",a:"Ramones",y:1978,c:"a"},
+{t:"The Less I Know the Better",a:"Tame Impala",y:2015,c:"a"},
+{t:"Let It Happen",a:"Tame Impala",y:2015,c:"a"},
+{t:"Mykonos",a:"Fleet Foxes",y:2008,c:"a"},
+{t:"Home",a:"Edward Sharpe & The Magnetic Zeros",y:2009,c:"a"},
+{t:"Riptide",a:"Vance Joy",y:2013,c:"a"},
+{t:"Shut Up and Dance",a:"WALK THE MOON",y:2014,c:"a"},
+{t:"R U Mine?",a:"Arctic Monkeys",y:2012,c:"a"},
+{t:"Stolen Dance",a:"Milky Chance",y:2013,c:"a"},
+{t:"Sweater Weather",a:"The Neighbourhood",y:2012,c:"a"},
+{t:"Everybody Talks",a:"Neon Trees",y:2012,c:"a"},
+{t:"Dancing On My Own",a:"Robyn",y:2010,c:"pa"},
+{t:"Teardrop",a:"Massive Attack",y:1998,c:"as",m:"House",v:1},
+{t:"Unfinished Sympathy",a:"Massive Attack",y:1991,c:"a"},
+{t:"Glory Box",a:"Portishead",y:1994,c:"a"},
+{t:"Atomic",a:"Blondie",y:1979,c:"pa"},
+{t:"Call Me",a:"Blondie",y:1980,c:"pas",m:"American Gigolo"},
+{t:"Tom's Diner",a:"Suzanne Vega",y:1987,c:"pa"},
+{t:"Fast Car",a:"Tracy Chapman",y:1988,c:"pa"},
+{t:"Torn",a:"Natalie Imbruglia",y:1997,c:"pa"},
+{t:"Hey There Delilah",a:"Plain White T's",y:2005,c:"pa"},
+{t:"Do-Re-Mi",a:"Julie Andrews",y:1965,c:"s",m:"The Sound of Music"},
+{t:"My Favorite Things",a:"Julie Andrews",y:1965,c:"s",m:"The Sound of Music"},
+{t:"Supercalifragilisticexpialidocious",a:"Julie Andrews",y:1964,c:"s",m:"Mary Poppins"},
+{t:"Theme from Shaft",a:"Isaac Hayes",y:1971,c:"s",m:"Shaft"},
+{t:"Hooked on a Feeling",a:"Blue Swede",y:1974,c:"rs",m:"Guardians of the Galaxy"},
+{t:"Come and Get Your Love",a:"Redbone",y:1974,c:"rs",m:"Guardians of the Galaxy"},
+{t:"Spirit in the Sky",a:"Norman Greenbaum",y:1969,c:"rs",m:"Guardians of the Galaxy"},
+{t:"You're the One That I Want",a:"John Travolta & Olivia Newton-John",y:1978,c:"ps",m:"Grease"},
+{t:"Summer Nights",a:"John Travolta & Olivia Newton-John",y:1978,c:"ps",m:"Grease"},
+{t:"Grease",a:"Frankie Valli",y:1978,c:"ps",m:"Grease"},
+{t:"Hopelessly Devoted to You",a:"Olivia Newton-John",y:1978,c:"ps",m:"Grease"},
+{t:"Night Fever",a:"Bee Gees",y:1977,c:"ps",m:"Saturday Night Fever"},
+{t:"How Deep Is Your Love",a:"Bee Gees",y:1977,c:"ps",m:"Saturday Night Fever"},
+{t:"9 to 5",a:"Dolly Parton",y:1980,c:"ps",m:"9 to 5"},
+{t:"Fame",a:"Irene Cara",y:1980,c:"ps",m:"Fame"},
+{t:"Glory of Love",a:"Peter Cetera",y:1986,c:"ps",m:"The Karate Kid Part II"},
+{t:"You're the Best",a:"Joe Esposito",y:1984,c:"s",m:"The Karate Kid"},
+{t:"Cruel Summer",a:"Bananarama",y:1983,c:"pas",m:"The Karate Kid"},
+{t:"Stand by Me",a:"Ben E. King",y:1961,c:"ps",m:"Stand by Me"},
+{t:"La Bamba",a:"Los Lobos",y:1987,c:"ps",m:"La Bamba"},
+{t:"Holding Out for a Hero",a:"Bonnie Tyler",y:1984,c:"ps",m:"Footloose"},
+{t:"If You Leave",a:"Orchestral Manoeuvres in the Dark",y:1986,c:"as",m:"Pretty in Pink"},
+{t:"Pretty in Pink",a:"The Psychedelic Furs",y:1981,c:"as",m:"Pretty in Pink"},
+{t:"Twist and Shout",a:"The Beatles",y:1963,c:"rs",m:"Ferris Bueller's Day Off"},
+{t:"Oh Yeah",a:"Yello",y:1985,c:"as",m:"Ferris Bueller's Day Off"},
+{t:"The Heat Is On",a:"Glenn Frey",y:1984,c:"rs",m:"Beverly Hills Cop"},
+{t:"I Just Called to Say I Love You",a:"Stevie Wonder",y:1984,c:"ps",m:"The Woman in Red"},
+{t:"Say You, Say Me",a:"Lionel Richie",y:1985,c:"ps",m:"White Nights"},
+{t:"Separate Lives",a:"Phil Collins & Marilyn Martin",y:1985,c:"ps",m:"White Nights"},
+{t:"Against All Odds (Take a Look at Me Now)",a:"Phil Collins",y:1984,c:"ps",m:"Against All Odds"},
+{t:"The Neverending Story",a:"Limahl",y:1984,c:"ps",m:"The NeverEnding Story"},
+{t:"Crazy for You",a:"Madonna",y:1985,c:"ps",m:"Vision Quest"},
+{t:"Streets of Philadelphia",a:"Bruce Springsteen",y:1993,c:"rs",m:"Philadelphia"},
+{t:"Because You Loved Me",a:"Celine Dion",y:1996,c:"ps",m:"Up Close & Personal"},
+{t:"Wild Wild West",a:"Will Smith",y:1999,c:"ps",m:"Wild Wild West"},
+{t:"Colors of the Wind",a:"Vanessa Williams",y:1995,c:"ps",m:"Pocahontas"},
+{t:"Reflection",a:"Christina Aguilera",y:1998,c:"ps",m:"Mulan"},
+{t:"I'll Make a Man Out of You",a:"Donny Osmond",y:1998,c:"s",m:"Mulan"},
+{t:"Part of Your World",a:"Jodi Benson",y:1989,c:"s",m:"The Little Mermaid"},
+{t:"Under the Sea",a:"Samuel E. Wright",y:1989,c:"s",m:"The Little Mermaid"},
+{t:"Kiss the Girl",a:"Samuel E. Wright",y:1989,c:"s",m:"The Little Mermaid"},
+{t:"Be Our Guest",a:"Angela Lansbury",y:1991,c:"s",m:"Beauty and the Beast"},
+{t:"Friend Like Me",a:"Robin Williams",y:1992,c:"s",m:"Aladdin"},
+{t:"You'll Be in My Heart",a:"Phil Collins",y:1999,c:"ps",m:"Tarzan"},
+{t:"Iris",a:"Goo Goo Dolls",y:1998,c:"ras",m:"City of Angels"},
+{t:"Angel",a:"Sarah McLachlan",y:1997,c:"pas",m:"City of Angels"},
+{t:"Accidentally in Love",a:"Counting Crows",y:2004,c:"ras",m:"Shrek 2"},
+{t:"My Immortal",a:"Evanescence",y:2003,c:"ra"},
+{t:"A Thousand Miles",a:"Vanessa Carlton",y:2002,c:"ps",m:"White Chicks"},
+{t:"Hoppípolla",a:"Sigur Rós",y:2005,c:"as",m:"Planet Earth",v:1},
+{t:"Paper Planes",a:"M.I.A.",y:2007,c:"as",m:"Slumdog Millionaire"},
+{t:"Jai Ho",a:"A.R. Rahman & The Pussycat Dolls",y:2008,c:"ps",m:"Slumdog Millionaire"},
+{t:"Earned It",a:"The Weeknd",y:2015,c:"ps",m:"Fifty Shades of Grey"},
+{t:"Love Me Like You Do",a:"Ellie Goulding",y:2015,c:"ps",m:"Fifty Shades of Grey"},
+{t:"See You Again",a:"Wiz Khalifa",y:2015,c:"ps",m:"Furious 7"},
+{t:"Everything Is Awesome",a:"Tegan and Sara",y:2014,c:"ps",m:"The LEGO Movie"},
+{t:"Can't Stop the Feeling!",a:"Justin Timberlake",y:2016,c:"ps",m:"Trolls"},
+{t:"City of Stars",a:"Ryan Gosling & Emma Stone",y:2016,c:"ps",m:"La La Land"},
+{t:"This Is Me",a:"Keala Settle",y:2017,c:"ps",m:"The Greatest Showman"},
+{t:"Into the Unknown",a:"Idina Menzel & AURORA",y:2019,c:"ps",m:"Frozen II"},
+{t:"Speechless",a:"Naomi Scott",y:2019,c:"ps",m:"Aladdin (2019)"},
+{t:"Rewrite the Stars",a:"Zac Efron & Zendaya",y:2017,c:"ps",m:"The Greatest Showman"},
+{t:"Safe & Sound",a:"Taylor Swift",y:2011,c:"ps",m:"The Hunger Games"},
+{t:"Heathens",a:"Twenty One Pilots",y:2016,c:"pas",m:"Suicide Squad"},
+{t:"Goo Goo Muck",a:"The Cramps",y:1981,c:"as",m:"Wednesday",v:1},
+{t:"Red Right Hand",a:"Nick Cave & The Bad Seeds",y:1994,c:"as",m:"Peaky Blinders",v:1},
+{t:"Baby Blue",a:"Badfinger",y:1972,c:"rs",m:"Breaking Bad",v:1},
+{t:"Woke Up This Morning",a:"Alabama 3",y:1997,c:"as",m:"The Sopranos",v:1},
+{t:"California",a:"Phantom Planet",y:2002,c:"as",m:"The O.C.",v:1},
+{t:"I Don't Want to Wait",a:"Paula Cole",y:1997,c:"pas",m:"Dawson's Creek",v:1},
+{t:"Far from Any Road",a:"The Handsome Family",y:2003,c:"as",m:"True Detective",v:1},
+{t:"Superman",a:"Lazlo Bane",y:2000,c:"as",m:"Scrubs",v:1},
+{t:"The History of Everything",a:"Barenaked Ladies",y:2007,c:"as",m:"The Big Bang Theory",v:1},
+{t:"I'm Always Here",a:"Jimi Jamison",y:1991,c:"rs",m:"Baywatch",v:1},
+{t:"Material Girl",a:"Madonna",y:1984,c:"p"},
+{t:"Vogue",a:"Madonna",y:1990,c:"p"},
+{t:"Like a Prayer",a:"Madonna",y:1989,c:"p"},
+{t:"Hung Up",a:"Madonna",y:2005,c:"p"},
+{t:"La Isla Bonita",a:"Madonna",y:1987,c:"p"},
+{t:"Don't Stop 'Til You Get Enough",a:"Michael Jackson",y:1979,c:"p"},
+{t:"Smooth Criminal",a:"Michael Jackson",y:1987,c:"p"},
+{t:"Man in the Mirror",a:"Michael Jackson",y:1987,c:"p"},
+{t:"Say You'll Be There",a:"Spice Girls",y:1996,c:"p"},
+{t:"Vision of Love",a:"Mariah Carey",y:1990,c:"p"},
+{t:"We Belong Together",a:"Mariah Carey",y:2005,c:"p"},
+{t:"All I Want for Christmas Is You",a:"Mariah Carey",y:1994,c:"p"},
+{t:"Baby",a:"Justin Bieber",y:2010,c:"p"},
+{t:"Just Dance",a:"Lady Gaga",y:2008,c:"p"},
+{t:"Born This Way",a:"Lady Gaga",y:2011,c:"p"},
+{t:"Toxic",a:"Britney Spears",y:2003,c:"p"},
+{t:"Oops!... I Did It Again",a:"Britney Spears",y:2000,c:"p"},
+{t:"Hollaback Girl",a:"Gwen Stefani",y:2004,c:"p"},
+{t:"Dilemma",a:"Nelly",y:2002,c:"p"},
+{t:"Cry Me a River",a:"Justin Timberlake",y:2002,c:"p"},
+{t:"Rock Your Body",a:"Justin Timberlake",y:2003,c:"p"},
+{t:"Rude Boy",a:"Rihanna",y:2010,c:"p"},
+{t:"Diamonds",a:"Rihanna",y:2012,c:"p"},
+{t:"Hello",a:"Adele",y:2015,c:"p"},
+{t:"Someone Like You",a:"Adele",y:2011,c:"p"},
+{t:"Set Fire to the Rain",a:"Adele",y:2011,c:"p"},
+{t:"Thinking Out Loud",a:"Ed Sheeran",y:2014,c:"p"},
+{t:"Perfect",a:"Ed Sheeran",y:2017,c:"p"},
+{t:"Roar",a:"Katy Perry",y:2013,c:"p"},
+{t:"Dark Horse",a:"Katy Perry",y:2013,c:"p"},
+{t:"Wrecking Ball",a:"Miley Cyrus",y:2013,c:"p"},
+{t:"Can't Feel My Face",a:"The Weeknd",y:2015,c:"p"},
+{t:"Starboy",a:"The Weeknd",y:2016,c:"p"},
+{t:"Don't Start Now",a:"Dua Lipa",y:2019,c:"p"},
+{t:"Dance Monkey",a:"Tones and I",y:2019,c:"p"},
+{t:"Someone You Loved",a:"Lewis Capaldi",y:2018,c:"p"},
+{t:"Señorita",a:"Shawn Mendes & Camila Cabello",y:2019,c:"p"},
+{t:"Despacito",a:"Luis Fonsi & Daddy Yankee",y:2017,c:"p"},
+{t:"Gangnam Style",a:"PSY",y:2012,c:"p"},
+{t:"Macarena",a:"Los del Río",y:1993,c:"p"},
+{t:"Livin' la Vida Loca",a:"Ricky Martin",y:1999,c:"p"},
+{t:"Bailando",a:"Enrique Iglesias",y:2014,c:"p"},
+{t:"Waka Waka (This Time for Africa)",a:"Shakira",y:2010,c:"p"},
+{t:"Mi Gente",a:"J Balvin & Willy William",y:2017,c:"p"},
+{t:"Danza Kuduro",a:"Don Omar",y:2010,c:"p"},
+{t:"Mamma Mia",a:"ABBA",y:1975,c:"p"},
+{t:"Super Trouper",a:"ABBA",y:1980,c:"p"},
+{t:"The Winner Takes It All",a:"ABBA",y:1980,c:"p"},
+{t:"Take a Chance on Me",a:"ABBA",y:1977,c:"p"},
+{t:"Gimme! Gimme! Gimme! (A Man After Midnight)",a:"ABBA",y:1979,c:"p"},
+{t:"Money, Money, Money",a:"ABBA",y:1976,c:"p"},
+{t:"September",a:"Earth, Wind & Fire",y:1978,c:"p"},
+{t:"Boogie Wonderland",a:"Earth, Wind & Fire",y:1979,c:"p"},
+{t:"I Will Survive",a:"Gloria Gaynor",y:1978,c:"p"},
+{t:"Last Dance",a:"Donna Summer",y:1978,c:"p"},
+{t:"Hot Stuff",a:"Donna Summer",y:1979,c:"p"},
+{t:"Don't Leave Me This Way",a:"Thelma Houston",y:1976,c:"p"},
+{t:"Super Freak",a:"Rick James",y:1981,c:"p"},
+{t:"Take Me Home, Country Roads",a:"John Denver",y:1971,c:"p"},
+{t:"Sweet Caroline",a:"Neil Diamond",y:1969,c:"p"},
+{t:"Total Eclipse of the Heart",a:"Bonnie Tyler",y:1983,c:"p"},
+{t:"True Colors",a:"Cyndi Lauper",y:1986,c:"p"},
+{t:"Time After Time",a:"Cyndi Lauper",y:1983,c:"p"},
+{t:"Walking on Sunshine",a:"Katrina and the Waves",y:1985,c:"p"},
+{t:"Don't Worry, Be Happy",a:"Bobby McFerrin",y:1988,c:"p"},
+{t:"Venus",a:"Bananarama",y:1986,c:"p"},
+{t:"Never Gonna Give You Up",a:"Rick Astley",y:1987,c:"p"},
+{t:"Eternal Flame",a:"The Bangles",y:1989,c:"p"},
+{t:"Walk Like an Egyptian",a:"The Bangles",y:1986,c:"p"},
+{t:"Dancing in the Dark",a:"Bruce Springsteen",y:1984,c:"pr"},
+{t:"Who Can It Be Now?",a:"Men at Work",y:1981,c:"pa"},
+{t:"Down Under",a:"Men at Work",y:1981,c:"pa"},
+{t:"Come On Eileen",a:"Dexys Midnight Runners",y:1982,c:"pa"},
 ];
 /* ================= I18N ================= */
 const STRINGS = {
@@ -382,6 +798,9 @@ const STRINGS = {
     listen:"▶️ Escolta", pause:"⏸ Pausa",
     openYoutube:"🔗 Cançó sencera a YouTube", scanHint:"Opcional: escaneja el QR per sentir la cançó sencera a YouTube (cerca, sense registre).",
     skipSong:"🔁 Cançó no disponible, prova'n una altra",
+    catTitle:"Categoria de les cançons", catPop:"POP", catRock:"Rock", catAlt:"Alternatiu", catScreen:"Pel·lícules i sèries de TV",
+    catNeed:"Tria almenys una categoria.", catFew:"Hi ha poques cançons amb aquesta selecció.",
+    catLabel:"🏷️ Categoria: {c}", movieLabel:"🎬 Pel·lícula: {m}", tvLabel:"📺 Sèrie de TV: {m}",
     ytOnly:"Només YouTube (sense àudio automàtic: s'escolta amb el QR o l'enllaç)",
     ytModeStatus:"🔗 Escaneja el QR (o toca l'enllaç al mòbil) per escoltar la cançó a YouTube.",
     noMatch:"⚠️ No he trobat àudio per a les cançons provades. Torna-ho a provar.",
@@ -412,6 +831,9 @@ const STRINGS = {
     listen:"▶️ Listen", pause:"⏸ Pause",
     openYoutube:"🔗 Full song on YouTube", scanHint:"Optional: scan the QR to hear the full song on YouTube (search, no account).",
     skipSong:"🔁 Song unavailable, try another",
+    catTitle:"Song category", catPop:"POP", catRock:"Rock", catAlt:"Alternative", catScreen:"Movies & TV series",
+    catNeed:"Pick at least one category.", catFew:"Too few songs with this selection.",
+    catLabel:"🏷️ Category: {c}", movieLabel:"🎬 Movie: {m}", tvLabel:"📺 TV series: {m}",
     ytOnly:"YouTube only (no automatic audio: listen via the QR or link)",
     ytModeStatus:"🔗 Scan the QR (or tap the link on your phone) to listen to the song on YouTube.",
     noMatch:"⚠️ No audio found for the songs tried. Please try again.",
@@ -450,7 +872,7 @@ function rerender(){
 /* ================= UTILITATS ================= */
 let ROLE = null; // 'host' | 'joining' | 'player'
 function show(id){
-  ['modeScreen','hostLobby','hostGame','winnerScreen','joinScreen','playerGame'].forEach(x=>$(x).classList.toggle('hidden', x!==id));
+  ['modeScreen','hostLobby','hostGame','winnerScreen','joinScreen','playerGame','auditScreen'].forEach(x=>$(x).classList.toggle('hidden', x!==id));
 }
 function shuffle(arr){ const a=arr.slice(); for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
 function randCode(){ const A='ABCDEFGHJKLMNPQRSTUVWXYZ'; let s=''; for(let i=0;i<4;i++) s+=A[Math.floor(Math.random()*A.length)]; return s; }
@@ -521,18 +943,19 @@ function pickPreview(song, results){
 }
 // Prova iTunes i, si no, Deezer (previsualitzacions de 30 s, sense compte).
 // Retorna {url} si en troba; {net:true} si les dues fonts han fallat per xarxa.
+async function tryItunes(song){
+  const d = await jsonp('https://itunes.apple.com/search?media=music&entity=song&limit=10&term='+encodeURIComponent(song.t+' '+mainArtist(song.a)), 'callback');
+  return pickPreview(song, d.results);
+}
+async function tryDeezer(song){
+  const d = await jsonp('https://api.deezer.com/search?limit=10&output=jsonp&q='+encodeURIComponent(song.t+' '+mainArtist(song.a)), 'callback');
+  const rs = (d.data||[]).map(x=>({previewUrl:x.preview, trackName:x.title, artistName:x.artist&&x.artist.name, collectionName:x.album&&x.album.title}));
+  return pickPreview(song, rs);
+}
 async function findPreview(song){
-  const term = song.t+' '+mainArtist(song.a);
   let errs = 0;
-  try{
-    const d = await jsonp('https://itunes.apple.com/search?media=music&entity=song&limit=10&term='+encodeURIComponent(term), 'callback');
-    const u = pickPreview(song, d.results); if(u) return {url:u};
-  }catch(e){ errs++; }
-  try{
-    const d = await jsonp('https://api.deezer.com/search?limit=10&output=jsonp&q='+encodeURIComponent(term), 'callback');
-    const rs = (d.data||[]).map(x=>({previewUrl:x.preview, trackName:x.title, artistName:x.artist&&x.artist.name, collectionName:x.album&&x.album.title}));
-    const u = pickPreview(song, rs); if(u) return {url:u};
-  }catch(e){ errs++; }
+  try{ const u = await tryItunes(song); if(u) return {url:u}; }catch(e){ errs++; }
+  try{ const u = await tryDeezer(song); if(u) return {url:u}; }catch(e){ errs++; }
   return {url:null, net: errs>=2};
 }
 const sleep = ms => new Promise(r=>setTimeout(r,ms));
@@ -547,12 +970,18 @@ function buildRanges(cards){
 }
 function inRange(r,y){ if(r.k==='b') return y<=r.y; if(r.k==='a') return y>=r.y; return y>=r.lo && y<=r.hi; }
 function rangeLabel(r){ if(r.k==='b') return t('before')+r.y; if(r.k==='a') return t('after')+r.y; return r.lo+' – '+r.hi; }
+function catText(letters){
+  const map = {p:'catPop', r:'catRock', a:'catAlt', s:'catScreen'};
+  return letters.split('').map(c=>t(map[c])).join(' · ');
+}
+function catBadgeText(letters){ return letters ? t('catLabel',{c:catText(letters)}) : ''; }
 function revealHTML(rv){
   const s = '<strong>'+esc(rv.song.t)+'</strong> — '+esc(rv.song.a)+' ('+rv.song.y+')';
   const rl = rv.range ? rangeLabel(rv.range) : '';
-  if(rv.res==='time') return t('timeUp')+'<br>'+s+'<br>'+t('discard');
-  if(rv.res==='ok') return t('correctPrefix')+rl+')<br>'+s+'<br>'+esc(rv.team)+t('winsCard');
-  return t('wrongPrefix')+rl+')<br>'+s+'<br>'+t('discard');
+  const mv = rv.song.m ? '<br>'+esc(t(rv.song.v ? 'tvLabel' : 'movieLabel', {m:rv.song.m})) : '';
+  if(rv.res==='time') return t('timeUp')+'<br>'+s+mv+'<br>'+t('discard');
+  if(rv.res==='ok') return t('correctPrefix')+rl+')<br>'+s+mv+'<br>'+esc(rv.team)+t('winsCard');
+  return t('wrongPrefix')+rl+')<br>'+s+mv+'<br>'+t('discard');
 }
 function cardsHTML(cards){
   return cards.slice().sort((a,b)=>a.y-b.y).map(c=>'<div class="card"><span>'+esc(c.t)+' — '+esc(c.a)+'</span><span class="yr">'+c.y+'</span></div>').join('');
@@ -561,9 +990,12 @@ function cardsHTML(cards){
 /* ================= TAULELL (HOST) ================= */
 let peer = null, lastJoinQR = '';
 const G = {phase:'lobby', players:[], order:[], turn:0, song:null, pool:[], ranges:[], deadline:0, seq:0,
-           reveal:null, previewUrl:null, noAudio:false, ytOnly:false, ytUrl:'', notice:'', room:'', busy:false, timer:null, nextTimer:null, winner:null, exhausted:false, hostErr:''};
+           reveal:null, previewUrl:null, noAudio:false, ytOnly:false, cats:[], ytUrl:'', notice:'', room:'', busy:false, timer:null, nextTimer:null, winner:null, exhausted:false, hostErr:''};
 
 function joinUrl(){ return location.origin + location.pathname + '?room=' + G.room; }
+
+function selectedCats(){ return Array.prototype.map.call(document.querySelectorAll('#catBox input:checked'), i=>i.value); }
+function songsFor(cats){ return SONGS.filter(sg=>cats.some(c=>sg.c.indexOf(c)>=0)); }
 
 function startHost(){
   ROLE = 'host'; unlockAudio(); keepAwake();
@@ -585,6 +1017,7 @@ function setupConn(conn){
   conn.on('close', ()=>{ const p = G.players.find(x=>x.conn===conn); if(p){ p.connected=false; hostChanged(); } });
   conn.on('error', ()=>{});
 }
+function shownCats(){ return G.song ? ['p','r','a','s'].filter(c=>G.song.c.indexOf(c)>=0 && G.cats.indexOf(c)>=0).join('') : ''; }
 function turnPlayer(){ return G.order.length ? G.players[G.order[G.turn]] : null; }
 function onHostMsg(conn, m){
   if(!m || !m.type) return;
@@ -616,7 +1049,8 @@ function stateFor(p){
     reveal:G.reveal, remaining:G.pool.length,
     players:G.players.map(q=>({name:q.name,n:q.cards.length,on:q.connected})),
     winner:G.winner, exhausted:G.exhausted, noAudio:G.noAudio, ytOnly:G.ytOnly,
-    yt: (G.phase==='guess' && me) ? G.ytUrl : null };
+    yt: (G.phase==='guess' && me) ? G.ytUrl : null,
+    cats: G.phase==='guess' ? shownCats() : '' };
 }
 function broadcast(){
   G.players.forEach(p=>{ if(p.connected && p.conn && p.conn.open){ try{ p.conn.send(stateFor(p)); }catch(e){} } });
@@ -628,7 +1062,9 @@ function hostStart(){
   if(G.players.length<2) return;
   unlockAudio();
   G.ytOnly = !!$('ytOnly').checked;
-  G.pool = shuffle(SONGS);
+  const cats = selectedCats(); if(!cats.length) return;
+  G.cats = cats;
+  G.pool = shuffle(songsFor(cats));
   G.players.forEach(p=>{ p.cards = [G.pool.pop()]; });
   G.order = G.players.map((_,i)=>i).sort((a,b)=>G.players[a].cards[0].y - G.players[b].cards[0].y);
   G.turn = 0; G.phase = 'draw'; G.reveal = null; G.song = null;
@@ -690,7 +1126,7 @@ function resolveRound(idx){
   if(!r) res = 'time';
   else if(inRange(r, G.song.y)){ res = 'ok'; p.cards.push(G.song); }
   else res = 'bad';
-  G.reveal = {res:res, song:{t:G.song.t,a:G.song.a,y:G.song.y}, range:r, team:p.name};
+  G.reveal = {res:res, song:{t:G.song.t,a:G.song.a,y:G.song.y,m:G.song.m||'',v:G.song.v?1:0}, range:r, team:p.name};
   stopAudio();
   if(p.cards.length>=9){ G.phase='end'; G.winner=p.name; }
   else { G.phase='reveal'; clearTimeout(G.nextTimer); G.nextTimer = setTimeout(hostNext, 9000); }
@@ -730,6 +1166,7 @@ function renderHost(){
   $('hostStatus').textContent = ph==='draw' ? (G.notice ? t(G.notice)+' ' : '') + t('hostWaitDraw',{n:tp.name}) : ph==='searching' ? t('searching') : ph==='guess' ? (G.ytOnly ? t('ytModeStatus') : G.noAudio ? t('noAudio') : t('listenBoard',{n:tp.name})) : '';
   $('hostStatus').classList.toggle('hidden', ph==='reveal');
   $('songArea').classList.toggle('hidden', ph!=='guess');
+  if(ph==='guess') $('catBadge').textContent = catBadgeText(shownCats());
   $('hostDrawBtn').classList.toggle('hidden', ph!=='draw');
   $('hostNextBtn').classList.toggle('hidden', ph!=='reveal');
   const rb = $('revealBox'); rb.classList.toggle('hidden', ph!=='reveal');
@@ -745,11 +1182,15 @@ function renderLobby(){
     ? G.players.map(p=>'<span class="chip'+(p.connected?'':' off')+'">'+esc(p.name)+'</span>').join('')
     : '';
   const n = G.players.filter(p=>p.connected).length;
-  $('startBtn').disabled = n<2;
+  ['p','r','a','s'].forEach(c=>{ $('cnt_'+c).textContent = '('+songsFor([c]).length+')'; });
+  const sel = selectedCats(), total = songsFor(sel).length;
+  $('startBtn').disabled = n<2 || !sel.length || total<30;
   let hint = '';
   if(G.hostErr) hint = t('hostError',{e:G.hostErr});
   else if(location.protocol==='file:') hint = t('fileWarn');
   else if(n<2) hint = t('needTwo');
+  else if(!sel.length) hint = t('catNeed');
+  else if(total<30) hint = t('catFew');
   $('lobbyHint').textContent = hint;
 }
 
@@ -836,13 +1277,13 @@ function renderPlayer(){
     h = '<p class="status">'+t('searching')+'</p>';
   } else if(ph==='guess'){
     if(m.isMe){
-      h = '<div class="timer" id="pTimer">'+fmtSecs(P.deadline-Date.now())+'</div>'
+      h = '<div><span class="badge" style="font-size:1.05rem;color:var(--text)">'+esc(catBadgeText(m.cats))+'</span></div><div class="timer" id="pTimer">'+fmtSecs(P.deadline-Date.now())+'</div>'
         + (m.noAudio ? (m.ytOnly ? '' : '<p class="small err">'+t('noAudioPhone')+'</p>') : '<button class="secondary audioBtn" onclick="toggleAudio()"></button>')
         + (m.yt ? '<div><a class="yt-link" href="'+esc(m.yt)+'" target="_blank" rel="noopener"><button class="good">'+t('openYoutube')+'</button></a></div>' : '');
       if(P.answered) h += '<p class="status">'+t('answerSent')+'</p>';
       else h += '<p>'+t('guessPrompt')+'</p>'+m.ranges.map((r,i)=>'<button class="range" onclick="sendGuess('+i+')">'+esc(rangeLabel(r))+'</button>').join('');
     } else {
-      h = '<div class="timer" id="pTimer">'+fmtSecs(P.deadline-Date.now())+'</div><p class="status">'+t('listenBoard',{n:esc(m.turnName)})+'</p>';
+      h = '<div><span class="badge" style="font-size:1.05rem;color:var(--text)">'+esc(catBadgeText(m.cats))+'</span></div><div class="timer" id="pTimer">'+fmtSecs(P.deadline-Date.now())+'</div><p class="status">'+t('listenBoard',{n:esc(m.turnName)})+'</p>';
     }
   } else if(ph==='reveal'){
     h = '<div class="reveal">'+(m.reveal?revealHTML(m.reveal):'')+'</div>' + (m.isMe ? '<button onclick="sendNext()">'+t('continueBtn')+'</button>' : '');
@@ -862,10 +1303,44 @@ setInterval(()=>{
   }
 }, 250);
 
+/* ================= AUDITORIA D'ÀUDIO ================= */
+const AU = {run:false};
+function catNames(c){ return [['p','POP'],['r','Rock'],['a','Alt'],['s','Pel/TV']].filter(x=>c.indexOf(x[0])>=0).map(x=>x[1]).join('+'); }
+function songLine(s){ return '- '+s.t+' — '+s.a+' ('+s.y+') ['+catNames(s.c)+']'; }
+async function auditRun(){
+  if(AU.run) return;
+  AU.run = true; $('auditStart').disabled = true; $('auditOut').value = '';
+  const n = SONGS.length, later = [], fail = [], net = [];
+  let dz = 0, it = 0;
+  for(let i=0;i<n && AU.run;i++){
+    $('auditProg').textContent = 'Fase 1 (Deezer): '+(i+1)+' / '+n;
+    try{ const u = await tryDeezer(SONGS[i]); if(u) dz++; else later.push(SONGS[i]); }catch(e){ later.push(SONGS[i]); }
+    await sleep(200);
+  }
+  for(let i=0;i<later.length && AU.run;i++){
+    $('auditProg').textContent = 'Fase 2 (iTunes): '+(i+1)+' / '+later.length;
+    try{ const u = await tryItunes(later[i]); if(u) it++; else fail.push(later[i]); }catch(e){ net.push(later[i]); }
+    await sleep(3200);
+  }
+  const done = !AU.run ? false : true;
+  AU.run = false; $('auditStart').disabled = false;
+  $('auditProg').textContent = done ? 'Acabat' : 'Aturat';
+  $('auditOut').value = "INFORME D'ÀUDIO"+(done?'':' (INCOMPLET)')+"\n"
+    + 'Total: '+n+' · Amb àudio: '+(dz+it)+' (Deezer '+dz+', iTunes '+it+') · Sense àudio: '+fail.length+' · Error de xarxa: '+net.length+"\n\n"
+    + 'SENSE ÀUDIO:\n'+(fail.map(songLine).join('\n')||'(cap)')+"\n\n"
+    + 'ERROR DE XARXA (cal repetir):\n'+(net.map(songLine).join('\n')||'(cap)');
+}
+function auditCopy(){
+  const o = $('auditOut'); o.select();
+  try{ if(navigator.clipboard) navigator.clipboard.writeText(o.value); else document.execCommand('copy'); }catch(e){ try{ document.execCommand('copy'); }catch(e2){} }
+}
+
 /* ================= ARRENCADA ================= */
 applyStatic();
 (function init(){
-  const room = (new URLSearchParams(location.search).get('room')||'').toUpperCase();
+  const qs = new URLSearchParams(location.search);
+  if(qs.get('check')){ ROLE = 'audit'; show('auditScreen'); return; }
+  const room = (qs.get('room')||'').toUpperCase();
   if(/^[A-Z]{4}$/.test(room)) startPlayer(room);
   else show('modeScreen');
 })();
